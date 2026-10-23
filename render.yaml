@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: lifeflow-backend
+    runtime: docker
+    region: oregon
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/actuator/health
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      - key: APP_ZONE
+        value: America/Sao_Paulo
+      - key: POSTGRES_PRISMA_URL
+        sync: false

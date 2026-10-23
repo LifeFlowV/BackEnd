@@ -22,4 +22,4 @@ Os testes de integração usam PostgreSQL local do perfil `test`, configurado em
 
 ## Render
 
-O `Dockerfile` e `render.yaml` configuram o serviço. No Render, defina `POSTGRES_PRISMA_URL` com a URL do PostgreSQL Supabase, além de `SPRING_PROFILES_ACTIVE=prod` e `APP_ZONE=America/Sao_Paulo`. Mantenha credenciais somente nas variáveis secretas do Render. Configure também a URL da API e os domínios permitidos conforme o deploy do frontend e as regras de autenticação/cookies.
+O `Dockerfile` e `render.yaml` configuram o serviço. No Render, defina `POSTGRES_PRISMA_URL` com a URL do PostgreSQL Supabase, além de `SPRING_PROFILES_ACTIVE=prod` e `APP_ZONE=America/Sao_Paulo`. Mantenha credenciais somente nas variáveis secretas do Render.
