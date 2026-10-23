@@ -1,0 +1,55 @@
+spring:
+  application:
+    name: lifeflow
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate          # o esquema é controlado exclusivamente pelo Flyway
+    properties:
+      hibernate.jdbc.time_zone: UTC
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  session:
+    store-type: jdbc
+    jdbc:
+      initialize-schema: never   # tabelas SPRING_SESSION controladas pelo Flyway
+  jackson:
+    time-zone: UTC
+
+server:
+  port: 8080
+  servlet:
+    session:
+      timeout: 8h
+      cookie:
+        name: LIFEFLOW_SESSION
+        http-only: true
+        same-site: lax
+        secure: ${SESSION_COOKIE_SECURE:false}   # true em produção (HTTPS)
+  error:
+    include-message: never
+    include-stacktrace: never
+
+management:
+  endpoints:
+    web:
+      base-path: /api/actuator
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+lifeflow:
+  zone: ${APP_ZONE:America/Sao_Paulo}   # fuso usado para "hoje" (ADR-006)
+  security:
+    max-login-failures: 5
+    login-lock-minutes: 15
+
+springdoc:
+  api-docs:
+    path: /api/docs
+  swagger-ui:
+    path: /api/swagger-ui.html

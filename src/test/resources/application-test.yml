@@ -1,0 +1,7 @@
+# Testes de integração usam um PostgreSQL local, em um banco separado do de desenvolvimento.
+# Crie-o uma vez com: psql -U postgres -f database/setup-local.sql
+spring:
+  datasource:
+    url: ${TEST_DB_URL:jdbc:postgresql://localhost:5432/lifeflow_test}
+    username: ${TEST_DB_USER:lifeflow}
+    password: ${TEST_DB_PASSWORD:lifeflow_dev}

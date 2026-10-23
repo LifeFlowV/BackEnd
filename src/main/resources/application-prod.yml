@@ -1,0 +1,32 @@
+# Perfil de produção. A conexão pode vir de DB_URL + credenciais separadas ou de
+# POSTGRES_PRISMA_URL/POSTGRES_URL (URI PostgreSQL de um provedor como Supabase).
+spring:
+  jpa:
+    show-sql: false
+
+server:
+  forward-headers-strategy: framework   # respeita X-Forwarded-* do proxy (IP real, https)
+  servlet:
+    session:
+      cookie:
+        secure: true
+  error:
+    include-message: never
+    include-stacktrace: never
+    include-binding-errors: never
+
+management:
+  endpoint:
+    health:
+      show-details: never
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+logging:
+  level:
+    root: INFO
+    org.springframework.security: WARN

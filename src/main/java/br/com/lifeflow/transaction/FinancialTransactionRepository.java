@@ -1,0 +1,44 @@
+package br.com.lifeflow.transaction;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+public interface FinancialTransactionRepository extends JpaRepository<FinancialTransaction, UUID>, JpaSpecificationExecutor<FinancialTransaction> {
+
+    Optional<FinancialTransaction> findByIdAndUserId(UUID id, UUID userId);
+
+    List<FinancialTransaction> findByUserIdAndTransferGroupId(UUID userId, UUID transferGroupId);
+
+    boolean existsBySourceTypeAndSourceIdAndSourceRef(SourceType sourceType, UUID sourceId, LocalDate sourceRef);
+
+    List<FinancialTransaction> findByUserIdAndSourceTypeAndSourceId(UUID userId, SourceType sourceType, UUID sourceId);
+
+    /** Fluxo líquido liquidado (entradas - saídas) de uma conta em [from, to], pela data de liquidação. Nulo se não há movimentos. */
+    @Query("select sum(case when t.type in :credits then t.amount else -t.amount end) from FinancialTransaction t "
+            + "where t.accountId = :accountId and t.status = :status and t.settledDate >= :from and t.settledDate <= :to")
+    BigDecimal settledNetFlow(@Param("accountId") UUID accountId, @Param("credits") Collection<TransactionType> credits,
+                              @Param("status") TransactionStatus status, @Param("from") LocalDate from, @Param("to") LocalDate to);
+
+    /** Fluxo líquido previsto (planejado) de uma conta, pela data de vencimento. */
+    @Query("select sum(case when t.type in :credits then t.amount else -t.amount end) from FinancialTransaction t "
+            + "where t.accountId = :accountId and t.status = :status and t.dueDate >= :from and t.dueDate <= :to")
+    BigDecimal plannedNetFlow(@Param("accountId") UUID accountId, @Param("credits") Collection<TransactionType> credits,
+                              @Param("status") TransactionStatus status, @Param("from") LocalDate from, @Param("to") LocalDate to);
+
+    @Query("select count(t) > 0 from FinancialTransaction t where t.userId = :userId and t.categoryId in :categoryIds")
+    boolean existsByUserIdAndCategoryIdIn(@Param("userId") UUID userId, @Param("categoryIds") Collection<UUID> categoryIds);
+
+    boolean existsByUserIdAndAccountId(UUID userId, UUID accountId);
+
+    List<FinancialTransaction> findByUserIdAndStatusAndDueDateBetween(UUID userId, TransactionStatus status, LocalDate from, LocalDate to);
+
+    List<FinancialTransaction> findByUserIdAndSourceTypeAndSourceRefBetween(UUID userId, SourceType sourceType, LocalDate from, LocalDate to);
+}
