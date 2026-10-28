@@ -16,6 +16,10 @@ mvn spring-boot:run
 
 O serviço inicia em `http://localhost:8080`. As migrações Flyway são aplicadas na inicialização e as rotas da API começam em `/api`.
 
+## Orçamentos mensais
+
+`GET /api/budgets?month=AAAA-MM` lista os limites do mês autenticado. `PUT /api/budgets` cria ou atualiza o limite para uma categoria de despesas, recebendo `categoryId`, `month` e `limitAmount`. `DELETE /api/budgets/{id}` remove um limite. O cálculo considera despesas liquidadas pela data de liquidação e parcelas de cartão pelo vencimento da fatura; orçamentos em categorias principais também somam suas subcategorias.
+
 ## Testes e build
 
 Os testes de integração usam PostgreSQL local do perfil `test`, configurado em `src/test/resources/application-test.yml`. Execute `mvn test` com o banco de teste disponível. O pacote pode ser criado com `mvn -DskipTests package`.
