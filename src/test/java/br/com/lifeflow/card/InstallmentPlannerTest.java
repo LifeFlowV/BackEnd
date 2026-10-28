@@ -55,11 +55,11 @@ class InstallmentPlannerTest {
     }
 
     @Test
-    void restoDeCentavosVaiParaAUltimaParcela() {
+    void restoDeCentavosVaiParaAPrimeiraParcela() {
         List<Slot> slots = InstallmentPlanner.plan(money("100.00"), 3, LocalDate.of(2026, 10, 3), 10, 20);
-        assertEquals(money("33.33"), slots.get(0).amount());
+        assertEquals(money("33.34"), slots.get(0).amount());
         assertEquals(money("33.33"), slots.get(1).amount());
-        assertEquals(money("33.34"), slots.get(2).amount());
+        assertEquals(money("33.33"), slots.get(2).amount());
     }
 
     @Test

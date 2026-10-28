@@ -163,7 +163,7 @@ class TaskEventIntegrationTest extends AbstractIntegrationTest {
         String id = idOf(postAs(s, "/api/events", event("Futebol", dia, "18:00", "19:30")));
         Map<String, Object> patch = new HashMap<>();
         patch.put("date", dia.plusDays(1).toString()); patch.put("startTime", "19:00"); patch.put("endTime", "20:30");
-        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch("/api/events/" + id + "/schedule").session(s)
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch("/api/events/" + id + "/schedule").cookie(sessionCookie(s))
                         .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf())
                         .contentType("application/json").content(mapper.writeValueAsString(patch)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.date").value(dia.plusDays(1).toString())).andExpect(jsonPath("$.startTime").value("19:00:00"));

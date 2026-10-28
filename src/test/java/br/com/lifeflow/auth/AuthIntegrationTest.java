@@ -35,8 +35,8 @@ class AuthIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.passwordHash").doesNotExist())
                 .andReturn();
 
-        MockHttpSession session = (MockHttpSession) result.getRequest().getSession(false);
-        mvc.perform(get("/api/auth/me").session(session))
+        MockHttpSession session = sessionFrom(result);
+        mvc.perform(get("/api/auth/me").session(session).cookie(sessionCookie(session)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.email").value(email));
     }
@@ -119,12 +119,12 @@ class AuthIntegrationTest extends AbstractIntegrationTest {
         String email = uniqueEmail();
         MvcResult reg = mvc.perform(post("/api/auth/register").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(registerJson(email, "senhaSegura1")))
                 .andExpect(status().isCreated()).andReturn();
-        org.springframework.mock.web.MockHttpSession session = (org.springframework.mock.web.MockHttpSession) reg.getRequest().getSession(false);
+        org.springframework.mock.web.MockHttpSession session = sessionFrom(reg);
 
-        mvc.perform(post("/api/auth/password").session(session).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/auth/password").session(session).cookie(sessionCookie(session)).with(csrf()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"currentPassword\":\"errada123\",\"newPassword\":\"novaSenha2\"}"))
                 .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.errors.currentPassword").exists());
-        mvc.perform(post("/api/auth/password").session(session).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/auth/password").session(session).cookie(sessionCookie(session)).with(csrf()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"currentPassword\":\"senhaSegura1\",\"newPassword\":\"novaSenha2\"}")).andExpect(status().isNoContent());
         mvc.perform(post("/api/auth/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"" + email + "\",\"password\":\"senhaSegura1\"}")).andExpect(status().isUnauthorized());

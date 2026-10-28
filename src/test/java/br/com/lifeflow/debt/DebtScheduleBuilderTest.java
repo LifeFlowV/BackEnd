@@ -17,8 +17,8 @@ class DebtScheduleBuilderTest {
     @Test
     void semJurosDivideOPrincipalEMantemOVencimentoNoMesmoDia() {
         List<Line> lines = DebtScheduleBuilder.build(money("1000.00"), 3, null, LocalDate.of(2026, 1, 31));
-        assertEquals(money("333.33"), lines.get(0).principal());
-        assertEquals(money("333.34"), lines.get(2).principal());
+        assertEquals(money("333.34"), lines.get(0).principal());
+        assertEquals(money("333.33"), lines.get(2).principal());
         assertEquals(money("0.00"), lines.get(0).interest());
         assertEquals(LocalDate.of(2026, 1, 31), lines.get(0).dueDate());
         assertEquals(LocalDate.of(2026, 2, 28), lines.get(1).dueDate());

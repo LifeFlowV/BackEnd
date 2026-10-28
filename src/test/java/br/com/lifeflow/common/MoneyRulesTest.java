@@ -17,9 +17,9 @@ class MoneyRulesTest {
     }
 
     @Test
-    void restoDeCentavosVaiParaUltimaParcela() {
+    void restoDeCentavosVaiParaAsPrimeirasParcelas() {
         List<BigDecimal> parcelas = MoneyRules.splitEvenly(new BigDecimal("100.00"), 3);
-        assertThat(parcelas).containsExactly(new BigDecimal("33.33"), new BigDecimal("33.33"), new BigDecimal("33.34"));
+        assertThat(parcelas).containsExactly(new BigDecimal("33.34"), new BigDecimal("33.33"), new BigDecimal("33.33"));
     }
 
     @Test

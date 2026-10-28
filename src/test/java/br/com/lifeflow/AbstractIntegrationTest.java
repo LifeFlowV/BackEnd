@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jayway.jsonpath.JsonPath;
 import java.util.Map;
 import java.util.UUID;
+import jakarta.servlet.http.Cookie;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -38,15 +39,15 @@ public abstract class AbstractIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(mapper.writeValueAsString(Map.of("name", "Teste", "email", email, "password", "senhaSegura1"))))
                 .andReturn();
-        return (MockHttpSession) result.getRequest().getSession(false);
+        return sessionFrom(result);
     }
 
     protected ResultActions getAs(MockHttpSession s, String url) throws Exception {
-        return mvc.perform(MockMvcRequestBuilders.get(url).session(s));
+        return mvc.perform(MockMvcRequestBuilders.get(url).session(s).cookie(sessionCookie(s)));
     }
 
     protected ResultActions postAs(MockHttpSession s, String url, Object body) throws Exception {
-        var req = MockMvcRequestBuilders.post(url).session(s).with(csrf());
+        var req = MockMvcRequestBuilders.post(url).session(s).cookie(sessionCookie(s)).with(csrf());
         if (body != null) {
             req.contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(body));
         }
@@ -54,12 +55,22 @@ public abstract class AbstractIntegrationTest {
     }
 
     protected ResultActions putAs(MockHttpSession s, String url, Object body) throws Exception {
-        return mvc.perform(MockMvcRequestBuilders.put(url).session(s).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+        return mvc.perform(MockMvcRequestBuilders.put(url).session(s).cookie(sessionCookie(s)).with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content(mapper.writeValueAsString(body)));
     }
 
     protected ResultActions deleteAs(MockHttpSession s, String url) throws Exception {
-        return mvc.perform(MockMvcRequestBuilders.delete(url).session(s).with(csrf()));
+        return mvc.perform(MockMvcRequestBuilders.delete(url).session(s).cookie(sessionCookie(s)).with(csrf()));
+    }
+
+    protected MockHttpSession sessionFrom(MvcResult result) {
+        Cookie cookie = result.getResponse().getCookie("LIFEFLOW_SESSION");
+        if (cookie == null) throw new AssertionError("A resposta não devolveu o cookie de sessão.");
+        return new MockHttpSession(null, cookie.getValue());
+    }
+
+    protected Cookie sessionCookie(MockHttpSession session) {
+        return new Cookie("LIFEFLOW_SESSION", session.getId());
     }
 
     protected String idOf(ResultActions result) throws Exception {

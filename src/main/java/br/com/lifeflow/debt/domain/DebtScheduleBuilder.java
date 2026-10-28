@@ -8,7 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Gera o cronograma de parcelas de uma dívida. Sem taxa: principal dividido igualmente (resto na última).
+ * Gera o cronograma de parcelas de uma dívida. Sem taxa: principal dividido igualmente (centavos extras nas primeiras parcelas).
  * Com taxa mensal (%): tabela Price (parcela constante), separando juros e principal; a última parcela quita o saldo.
  */
 public final class DebtScheduleBuilder {

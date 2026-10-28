@@ -46,11 +46,11 @@ class CardIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void restoDeCentavosVaiParaUltimaParcela() throws Exception {
+    void restoDeCentavosVaiParaPrimeiraParcela() throws Exception {
         MockHttpSession s = newUserSession();
         String cartao = card(s, account(s, "0.00"), "1000.00");
         postAs(s, "/api/purchases", purchase(cartao, "100.00", 3)).andExpect(status().isCreated())
-                .andExpect(jsonPath("$.installments[0].amount").value(33.33)).andExpect(jsonPath("$.installments[2].amount").value(33.34));
+                .andExpect(jsonPath("$.installments[0].amount").value(33.34)).andExpect(jsonPath("$.installments[2].amount").value(33.33));
     }
 
     @Test
