@@ -63,7 +63,7 @@ class InstallmentPlannerTest {
     }
 
     @Test
-    void parcelaDeUmCentavoEmDuasVezesNaoGeraParcelaZero() {
+    void divisaoDeUmCentavoEmDuasPartesIncluiZeroEExigeValidacaoAntesDePersistir() {
         List<Slot> slots = InstallmentPlanner.plan(money("0.01"), 2, LocalDate.of(2026, 10, 3), 10, 20);
         assertEquals(money("0.01"), slots.get(0).amount());
         assertEquals(money("0.00"), slots.get(1).amount());

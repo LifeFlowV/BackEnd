@@ -33,3 +33,11 @@ Esta documentação não reinicia serviços, não faz deploy, não altera banco 
 - Produção não foi acessada por HTTP nem alterada. Render e Supabase não foram reconsultados nesta entrega; registros acima continuam históricos.
 - Pendem E2E por navegador/HTTP e infraestrutura publicada, upgrade de migrações com dados existentes, LF-003 e revisão ampla de segurança/concorrência. Testes verdes não eliminam divergências entre expectativas existentes e regras desejadas.
 - Instância PostgreSQL criada para a avaliação foi encerrada. Nenhum merge/deploy.
+
+## LF-003 — revalidação e correções em revisão
+- Base main atual: backend `51f4b29`, após merge externo do PR #2; frontend permanece `dcdb7df`. Código funcional e instruções não mudaram desde a baseline.
+- Reproduzidos dois defeitos: parcela zero planejada causa violação de CHECK/409 genérico (não é salva); dias nominais ajustados a meses curtos podem fazer vencimento coincidir com fechamento.
+- Branch `fix/lifeflow-parcelas-ciclo-lf003`: validação prévia com 422/errors.installments e comparação das datas efetivas de vencimento/fechamento. Nenhuma migração ou reescrita de fatura existente.
+- Antes: 12 casos novos, 7 falhas esperadas de reprodução. Depois: 29 testes focados e suíte completa de 154 testes/19 suítes aprovados, zero falhas/erros/ignorados, em PostgreSQL local isolado. Pagamentos parciais, quitação, saldo, limite e isolamento cobertos nos cenários descritos.
+- Evidências e limites: [LF003_2026-10-30.md](LF003_2026-10-30.md). Código ainda sujeito à revisão do PR; não foi aplicado em produção.
+- Pendências: LF-010 (explicação da distribuição de centavos no frontend), E2E local por navegador, avaliação separada de datas históricas se necessária e revisão ampla de concorrência/segurança. Não inferir saúde atual dos serviços publicados desta suíte.

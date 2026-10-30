@@ -20,6 +20,12 @@ O serviço inicia em `http://localhost:8080`. As migrações Flyway são aplicad
 
 `GET /api/budgets?month=AAAA-MM` lista os limites do mês autenticado. `PUT /api/budgets` cria ou atualiza o limite para uma categoria de despesas, recebendo `categoryId`, `month` e `limitAmount`. `DELETE /api/budgets/{id}` remove um limite. O cálculo considera despesas liquidadas pela data de liquidação e parcelas de cartão pelo vencimento da fatura; orçamentos em categorias principais também somam suas subcategorias.
 
+## Regras de parcelas e faturas
+
+Compras no cartão exigem ao menos R$ 0,01 por parcela. Uma combinação de valor e quantidade que gere parcela zerada é recusada com HTTP 422 no campo `installments`, antes de salvar a compra. O rateio distribui centavos extras desde a primeira parcela.
+
+Fechamento e vencimento em dias inexistentes usam o último dia do mês. Se o vencimento ajustado não for posterior ao fechamento ajustado, vence no mês seguinte. Faturas já existentes mantêm suas datas; a regra de cálculo não reescreve registros históricos.
+
 ## Testes e build
 
 Os testes de integração usam PostgreSQL local do perfil `test`, configurado em `src/test/resources/application-test.yml`. Execute `mvn test` com o banco de teste disponível. O pacote pode ser criado com `mvn -DskipTests package`.
