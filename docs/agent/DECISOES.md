@@ -39,3 +39,12 @@ Atualizado em 2026-10-30. Novas decisões: adicionar data, contexto, alternativa
 **Consequência:** 142 testes backend e 25 frontend aprovados não equivalem a E2E publicado nem a validação de todas as regras de produto. LF-003 é a próxima entrega recomendada; divergências devem ser reproduzidas antes de issues/correções.  
 **Evidência:** [BASELINE_2026-10-30.md](BASELINE_2026-10-30.md).  
 **Status:** aplicada nesta avaliação.
+
+## D-006 — Proposta de correção das regressões de cartão (LF-003)
+**Data:** 2026-10-30  
+**Contexto:** reprodução local confirmou conflito entre parcelas zeradas planejadas e CHECK amount > 0, além de vencimento coincidente com fechamento em meses curtos.  
+**Opções:** permitir zeros exigiria mudança de esquema e regras de fatura; reduzir silenciosamente o número de parcelas mudaria o pedido do usuário.  
+**Decisão proposta no PR:** manter a regra já exigida pelo banco, rejeitando combinações inválidas com erro no campo installments; calcular vencimento usando datas efetivas e enviá-lo ao mês seguinte quando não for posterior ao fechamento. Preservar MoneyRules compartilhado e datas já persistidas.  
+**Consequências:** caso inválido passa de HTTP 409 genérico para 422 orientado ao formulário. Correção de cálculo só se aplica a faturas novas; sem saneamento histórico automático.  
+**Evidência:** [LF003_2026-10-30.md](LF003_2026-10-30.md), 154 testes aprovados após reproduzir sete falhas nos 12 casos novos.  
+**Status:** proposta implementada e testada em branch; aguarda revisão, sem merge/deploy.

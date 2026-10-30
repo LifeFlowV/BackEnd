@@ -10,7 +10,7 @@ import java.util.List;
 /**
  * Regras de fatura do cartão (puras, sem framework). Compra até o dia de fechamento (inclusive) entra na fatura que
  * fecha neste mês; depois, na seguinte. A parcela n vai para a fatura n-1 meses depois. Dias inexistentes (29-31)
- * usam o último dia do mês. Se o dia de vencimento é menor ou igual ao de fechamento, a fatura vence no mês seguinte.
+ * usam o último dia do mês. Se a data efetiva de vencimento não é posterior à de fechamento, a fatura vence no mês seguinte.
  */
 public final class InstallmentPlanner {
 
@@ -34,9 +34,9 @@ public final class InstallmentPlanner {
     }
 
     public static LocalDate dueDate(YearMonth closingMonth, int closingDay, int dueDay) {
-        int effectiveClosing = Math.min(closingDay, closingMonth.lengthOfMonth());
-        YearMonth dueMonth = dueDay <= effectiveClosing ? closingMonth.plusMonths(1) : closingMonth;
-        return clamp(dueMonth, dueDay);
+        LocalDate dueInClosingMonth = clamp(closingMonth, dueDay);
+        return dueInClosingMonth.isAfter(closingDate(closingMonth, closingDay))
+                ? dueInClosingMonth : clamp(closingMonth.plusMonths(1), dueDay);
     }
 
     public static List<Slot> plan(BigDecimal total, int count, LocalDate purchaseDate, int closingDay, int dueDay) {

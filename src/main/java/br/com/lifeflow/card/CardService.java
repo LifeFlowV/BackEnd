@@ -120,6 +120,9 @@ public class CardService {
         UUID categoryId = validExpenseCategory(userId, req.categoryId());
         BigDecimal total = MoneyRules.round(req.totalAmount());
         List<InstallmentPlanner.Slot> slots = InstallmentPlanner.plan(total, req.installments(), req.purchaseDate(), card.getClosingDay(), card.getDueDay());
+        if (slots.stream().anyMatch(slot -> slot.amount().signum() <= 0)) {
+            throw new BusinessRuleException("Reduza o número de parcelas: cada parcela deve ter ao menos R$ 0,01.", "installments");
+        }
 
         CardPurchase purchase = purchases.saveAndFlush(new CardPurchase(userId, card.getId(), req.description().trim(), total,
                 req.installments(), req.purchaseDate(), categoryId, clean(req.notes())));
