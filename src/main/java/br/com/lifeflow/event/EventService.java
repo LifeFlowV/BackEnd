@@ -6,6 +6,8 @@ import br.com.lifeflow.category.CategoryRepository;
 import br.com.lifeflow.common.exception.BusinessRuleException;
 import br.com.lifeflow.common.exception.NotFoundException;
 import br.com.lifeflow.event.dto.EventDtos.*;
+import br.com.lifeflow.eventplan.EventCostItemRepository;
+import br.com.lifeflow.eventplan.EventReserveEntryRepository;
 import br.com.lifeflow.recurrence.OccurrenceState;
 import br.com.lifeflow.recurrence.OccurrenceStateRepository;
 import br.com.lifeflow.recurrence.RecurrenceRule;
@@ -36,10 +38,15 @@ public class EventService {
     private final RecurrenceService recurrence;
     private final OccurrenceStateRepository states;
     private final CalendarService calendar;
+    private final EventCostItemRepository costItems;
+    private final EventReserveEntryRepository reserves;
     private final Clock clock;
 
     public EventService(EventRepository events, CategoryRepository categories, TagRepository tags, RecurrenceService recurrence,
-                        OccurrenceStateRepository states, CalendarService calendar, Clock clock) {
+                        OccurrenceStateRepository states, CalendarService calendar,
+                        EventCostItemRepository costItems, EventReserveEntryRepository reserves, Clock clock) {
+        this.costItems = costItems;
+        this.reserves = reserves;
         this.events = events;
         this.categories = categories;
         this.tags = tags;
@@ -88,6 +95,9 @@ public class EventService {
         Event e = find(userId, id);
         validate(req);
         if (e.getRecurrenceRuleId() == null) {
+            if (req.recurrence() != null && (costItems.existsByEventId(id) || reserves.existsByEventId(id))) {
+                throw new BusinessRuleException("Este evento tem planejamento de custos e não pode passar a repetir. Crie um novo evento para a série.", "recurrence");
+            }
             fields(userId, e, req);
             if (req.recurrence() != null) e.setRecurrenceRuleId(recurrence.create(userId, req.recurrence(), req.date()).getId());
             events.saveAndFlush(e);
