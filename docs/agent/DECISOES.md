@@ -30,6 +30,16 @@ Atualizado em 2026-10-30. Novas decisões: adicionar data, contexto, alternativa
 **Consequências e riscos:** compras no cartão não podem ser vinculadas a um item nesta versão; a reserva não impede gastar o dinheiro em outra coisa (o app só mostra o disponível).  
 **Status:** implementada em branch, aguarda revisão de Alisson; sem merge/deploy.
 
+## D-009 — Custos em eventos que se repetem e compras no cartão (LF-004)
+**Data:** 2026-12-22  
+**Contexto:** a primeira versão não planejava séries nem ligava item a compra no cartão. Melhoria escolhida na rodada autônoma autorizada por Alisson.  
+**Opções:** para séries, um orçamento único da série com exceções por data, ou um planejamento por data com botão para copiar; para cartão, tratar a compra como resolvida (some do "falta guardar") ou como conta a pagar.  
+**Decisão:** cada data tem o próprio planejamento (itens e reserva), e os custos de outra data podem ser copiados. Cartão segue a regra de conta a pagar: o valor real da compra continua no "falta guardar" até a fatura ser quitada, e cada parcela quitada passa a contar como paga. Vale lançar a compra a partir do item ou vincular uma já lançada.  
+Mudanças na série levam o planejamento junto: "somente esta" vai para o evento avulso; "esta e as próximas" vai para a série nova; datas em aberto que saem do calendário vão para a repetição mais próxima (até 6 dias). Sem repetição por perto, o planejamento fica marcado como fora da série e a reserva é liberada.  
+Também mudou: com conta a pagar vinculada, o "falta guardar" usa o valor real dela, não a estimativa.  
+**Consequências e riscos:** compra parcelada pede a reserva do total ainda não pago, mesmo que as faturas vençam depois do evento. Marcar o evento como realizado libera a reserva. Excluir uma repetição apaga o planejamento daquela data; despesas e compras continuam registradas. Migração V14 (só colunas novas).  
+**Status:** implementada em branch, aguarda revisão de Alisson; sem merge/deploy.
+
 ## Modelo para próximas decisões
 ### D-XXX — Título
 - Data:

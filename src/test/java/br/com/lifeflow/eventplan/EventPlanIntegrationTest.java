@@ -201,24 +201,14 @@ class EventPlanIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void recusaRepeticaoCategoriaDeReceitaEValorInvalido() throws Exception {
+    void recusaCategoriaDeReceitaEValorInvalido() throws Exception {
         MockHttpSession s = newUserSession();
-        Map<String, Object> recurring = eventBody("Aula", 3);
-        recurring.put("recurrence", Map.of("frequency", "WEEKLY", "interval", 1));
-        String series = idOf(postAs(s, "/api/events", recurring).andExpect(status().isCreated()));
-        postAs(s, plan(series) + "/items", item("x", "1.00", null)).andExpect(status().isUnprocessableEntity());
-
         String id = event(s, "Único", 3);
         postAs(s, plan(id) + "/items", item("x", "0.00", null)).andExpect(status().isBadRequest());
         String income = json(getAs(s, "/api/categories"), "$[?(@.name=='Renda')].id").replaceAll("[\\[\\]\"]", "");
         Map<String, Object> bad = item("x", "1.00", null);
         bad.put("categoryId", income);
         postAs(s, plan(id) + "/items", bad).andExpect(status().isUnprocessableEntity());
-
-        addItem(s, id, "Táxi", "20.00", null);
-        Map<String, Object> becomesSeries = eventBody("Único", 3);
-        becomesSeries.put("recurrence", Map.of("frequency", "WEEKLY", "interval", 1));
-        putAs(s, "/api/events/" + id, becomesSeries).andExpect(status().isUnprocessableEntity());
     }
 
     @Test
