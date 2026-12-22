@@ -30,6 +30,16 @@ Atualizado em 2026-10-30. Novas decisões: adicionar data, contexto, alternativa
 **Consequências e riscos:** compras no cartão não podem ser vinculadas a um item nesta versão; a reserva não impede gastar o dinheiro em outra coisa (o app só mostra o disponível).  
 **Status:** implementada em branch, aguarda revisão de Alisson; sem merge/deploy.
 
+## D-009 — Custos em eventos que se repetem e compras no cartão (LF-004)
+**Data:** 2026-12-22  
+**Contexto:** a primeira versão não planejava séries nem ligava item a compra no cartão. Melhoria escolhida na rodada autônoma autorizada por Alisson.  
+**Opções:** para séries, um orçamento único da série com exceções por data, ou um planejamento por data com botão para copiar; para cartão, tratar a compra como resolvida (some do "falta guardar") ou como conta a pagar.  
+**Decisão:** cada data tem o próprio planejamento (itens e reserva), e os custos de outra data podem ser copiados. Cartão segue a regra de conta a pagar: o valor real da compra continua no "falta guardar" até a fatura ser quitada, e cada parcela quitada passa a contar como paga. Vale lançar a compra a partir do item ou vincular uma já lançada.  
+Mudanças na série levam o planejamento junto: "somente esta" vai para o evento avulso; "esta e as próximas" vai para a série nova; datas em aberto que saem do calendário vão para a repetição mais próxima (até 6 dias). Sem repetição por perto, o planejamento fica marcado como fora da série e a reserva é liberada.  
+Também mudou: com conta a pagar vinculada, o "falta guardar" usa o valor real dela, não a estimativa.  
+**Consequências e riscos:** compra parcelada pede a reserva do total ainda não pago, mesmo que as faturas vençam depois do evento. Marcar o evento como realizado libera a reserva. Excluir uma repetição apaga o planejamento daquela data; despesas e compras continuam registradas. Migração V14 (só colunas novas).  
+**Status:** implementada em branch, aguarda revisão de Alisson; sem merge/deploy.
+
 ## Modelo para próximas decisões
 ### D-XXX — Título
 - Data:
@@ -64,3 +74,12 @@ Atualizado em 2026-10-30. Novas decisões: adicionar data, contexto, alternativa
 **Decisão:** calcular na hora; gravar só preferências e dispensas; avisar dentro do app e, se o usuário permitir, pelo navegador enquanto o app estiver aberto. A API devolve `remindOn` para o app de celular agendar notificações locais depois.  
 **Consequências e riscos:** não há aviso com o app fechado até a entrega do celular. A migração é a V13 e depende da ordem V11, V12, V13 (o Flyway recusa versão menor aplicada depois).  
 **Status:** proposta no PR, aguarda revisão.
+
+## D-010 — Importação de extrato por arquivo (OFX/CSV)
+**Data:** 2026-12-22  
+**Contexto:** melhoria escolhida na rodada autônoma que Alisson liberou, para lançar receitas e despesas sem digitar. D-003 e LF-009 deixam integrações bancárias fora do escopo; aqui não há conexão com banco, só um arquivo que a própria pessoa baixa e envia.  
+**Opções:** ler o arquivo no servidor (envio do arquivo inteiro e outro leitor para o modo demonstração) ou no aparelho; lançar tudo direto ou passar por conferência.  
+**Decisão:** o arquivo é lido no aparelho e só as linhas vão ao servidor; conferência antes de gravar; lançamentos importados entram liquidados na data do extrato e pelas regras normais; conta prevista ou recorrente de mesmo valor é dada como paga; pagamento de fatura ou parcela fica desmarcado; importação é tudo ou nada; `import_ref` (V15) impede lançar a mesma linha duas vezes na mesma conta.  
+**Desfazer importação (V20):** exceção à regra de que liquidado só sai por estorno, porque é a correção de um arquivo ou conta errados. Apaga só o que aquela importação criou, devolve a prevista o que ela deu como pago e mantém o que foi alterado, estornado ou cancelado depois. Está em commit separado: se Alisson preferir manter a regra, basta retirá-lo.  
+**Consequências e riscos:** o reconhecimento de duplicados por valor e data é uma sugestão e pode errar, por isso a pessoa confere. Os formatos de CSV foram testados com exemplos escritos para isso, não com extratos reais. Extrato de cartão de crédito em OFX é recusado.  
+**Status:** proposta no PR, aguarda revisão de Alisson.

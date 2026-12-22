@@ -45,4 +45,5 @@ public abstract class UserOwnedEntity {
     public UUID getUserId() { return userId; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
+    public long getVersion() { return version; }
 }

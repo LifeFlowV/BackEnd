@@ -9,8 +9,9 @@ import java.util.List;
  * Contas do planejamento de um evento.
  * <ul>
  *   <li>estimado: itens que contam (sem grupo, ou a alternativa escolhida);</li>
- *   <li>pago: despesas liquidadas registradas a partir dos itens;</li>
- *   <li>em aberto: estimativa dos itens que contam e ainda não foram pagos;</li>
+ *   <li>pago: o que já saiu da conta por causa dos itens (despesas liquidadas e parcelas de cartão já pagas);</li>
+ *   <li>em aberto: o que ainda vai sair pelos itens que contam. Sem despesa, é a estimativa; com conta a pagar ou
+ *       compra no cartão, é o valor real que falta pagar;</li>
  *   <li>guardado (held): reserva menos o que já foi pago, pois o pago já saiu do saldo da conta;</li>
  *   <li>falta guardar: em aberto menos o guardado.</li>
  * </ul>
@@ -21,17 +22,21 @@ public record PlanTotals(BigDecimal estimated, BigDecimal paid, BigDecimal reser
 
     private static final BigDecimal ZERO = BigDecimal.ZERO.setScale(MoneyRules.SCALE);
 
-    /** @param paid valor da despesa liquidada deste item, ou {@code null} se ainda não foi pago. */
-    public record Line(BigDecimal amount, boolean counted, BigDecimal paid) { }
+    /**
+     * @param amount estimativa do item
+     * @param paid   quanto já saiu da conta por ele
+     * @param due    quanto ainda vai sair por ele
+     */
+    public record Line(BigDecimal amount, boolean counted, BigDecimal paid, BigDecimal due) { }
 
     public static PlanTotals of(List<Line> lines, BigDecimal reservedSum, boolean active, long daysUntil) {
         BigDecimal estimated = ZERO, paid = ZERO, outstanding = ZERO;
         for (Line line : lines) {
             if (line.counted()) {
                 estimated = estimated.add(line.amount());
-                if (line.paid() == null) outstanding = outstanding.add(line.amount());
+                outstanding = outstanding.add(line.due());
             }
-            if (line.paid() != null) paid = paid.add(line.paid());
+            paid = paid.add(line.paid());
         }
         BigDecimal reserved = MoneyRules.round(reservedSum);
         BigDecimal held = active ? reserved.subtract(paid).max(ZERO) : ZERO;

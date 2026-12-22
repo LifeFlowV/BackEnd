@@ -28,7 +28,8 @@ O serviço inicia em `http://localhost:8080`. As migrações Flyway são aplicad
 - A reserva é virtual: não cria lançamento nem muda saldo de conta. Valor positivo guarda, negativo libera.
 - Guardado = reserva menos o que já foi pago. Falta guardar = itens ainda não pagos menos o guardado.
 - Evento realizado, não realizado ou cancelado libera a reserva. Excluir o evento remove o planejamento, mas não as despesas já lançadas.
-- Vale apenas para eventos sem repetição.
+- Em eventos que se repetem, cada data tem o próprio planejamento: todas as rotas de `/plan` recebem `?occurrence=AAAA-MM-DD`. `POST /plan/copy` repete os custos de outra data. Mudar a série leva junto o planejamento das datas em aberto.
+- `POST /plan/items/{itemId}/card-purchase` lança a compra no cartão (`cardId`, `amount`, `installments`, `date`) ou vincula uma já lançada (`purchaseId`); `DELETE` desfaz só o vínculo. A compra conta como a pagar até a fatura ser quitada.
 
 ## Lembretes
 
