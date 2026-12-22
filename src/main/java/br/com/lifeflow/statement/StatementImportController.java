@@ -3,6 +3,8 @@ package br.com.lifeflow.statement;
 import br.com.lifeflow.security.AuthUser;
 import br.com.lifeflow.statement.dto.StatementDtos.*;
 import jakarta.validation.Valid;
+import java.util.List;
+import java.util.UUID;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
@@ -20,6 +22,17 @@ public class StatementImportController {
     @PostMapping("/preview")
     public Preview preview(@AuthenticationPrincipal AuthUser user, @Valid @RequestBody PreviewRequest body) {
         return service.preview(user.getId(), body);
+    }
+
+    /** Importações recentes, com o que acontece se cada uma for desfeita. */
+    @GetMapping
+    public List<ImportSummary> recent(@AuthenticationPrincipal AuthUser user) {
+        return service.recent(user.getId());
+    }
+
+    @PostMapping("/{id}/undo")
+    public UndoResult undo(@AuthenticationPrincipal AuthUser user, @PathVariable UUID id) {
+        return service.undo(user.getId(), id);
     }
 
     @PostMapping

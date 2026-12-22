@@ -3,6 +3,7 @@ package br.com.lifeflow.statement.dto;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -54,5 +55,16 @@ public final class StatementDtos {
             @NotEmpty(message = "Escolha ao menos um lançamento.")
             @Size(max = MAX_LINES, message = "Importe no máximo 1000 lançamentos por vez.") List<@Valid @NotNull Entry> entries) { }
 
-    public record ImportResult(int created, int settled, int skipped) { }
+    public record ImportResult(UUID importId, int created, int settled, int skipped) { }
+
+    public record ChangedLine(String description, BigDecimal amount, LocalDate date) { }
+
+    /**
+     * Uma importação que ainda pode ser desfeita: {@code toRemove} lançamentos criados por ela seriam apagados,
+     * {@code toReopen} contas voltariam a previstas e {@code changed} foram alterados depois e ficariam como estão.
+     */
+    public record ImportSummary(UUID id, UUID accountId, String accountName, Instant createdAt, int created, int settled,
+                                int toRemove, int toReopen, List<ChangedLine> changed) { }
+
+    public record UndoResult(int removed, int reopened, int kept) { }
 }
