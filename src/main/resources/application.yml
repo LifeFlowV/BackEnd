@@ -54,7 +54,7 @@ lifeflow:
   mail:
     provider: ${MAIL_PROVIDER:none}   # none | brevo | log (só desenvolvimento)
     from: ${MAIL_FROM:}
-    from-name: ${MAIL_FROM_NAME:Tempo e Troco}
+    from-name: ${MAIL_FROM_NAME:Cronograna}
     brevo-api-key: ${BREVO_API_KEY:}
 
 springdoc:
