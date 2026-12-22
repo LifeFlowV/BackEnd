@@ -50,11 +50,13 @@ public class StatementImportService {
     private final RecurringService recurring;
     private final CardService cards;
     private final DebtService debts;
+    private final StatementImportRepository history;
     private final Clock clock;
 
     public StatementImportService(FinancialTransactionRepository txs, AccountRepository accounts, CategoryRepository categories,
                                   RecurringTemplateRepository templates, TransactionService transactions, RecurringService recurring,
-                                  CardService cards, DebtService debts, Clock clock) {
+                                  CardService cards, DebtService debts, StatementImportRepository history,
+                                  Clock clock) {
         this.txs = txs;
         this.accounts = accounts;
         this.categories = categories;
@@ -63,6 +65,7 @@ public class StatementImportService {
         this.recurring = recurring;
         this.cards = cards;
         this.debts = debts;
+        this.history = history;
         this.clock = clock;
     }
 
@@ -111,6 +114,7 @@ public class StatementImportService {
         int created = 0;
         int settled = 0;
         int skipped = 0;
+        Map<FinancialTransaction, Boolean> touched = new LinkedHashMap<>();   // transação -> era uma prevista?
         for (Entry entry : request.entries()) {
             Line line = entry.line();
             if (!imported.add(line.ref())) {   // já importada antes, ou repetida no mesmo envio
@@ -124,7 +128,9 @@ public class StatementImportService {
                 }
                 if (line.amount().signum() == 0) throw new BusinessRuleException("O valor não pode ser zero.", "amount");
                 UUID id = apply(userId, account, entry);
-                txs.findByIdAndUserId(id, userId).orElseThrow().importedFrom(line.ref());
+                FinancialTransaction tx = txs.findByIdAndUserId(id, userId).orElseThrow();
+                tx.importedFrom(line.ref());
+                touched.put(tx, entry.action() == Action.SETTLE_PLANNED);
                 if (entry.action() == Action.CREATE) created++;
                 else settled++;
             } catch (BusinessRuleException e) {
@@ -132,8 +138,58 @@ public class StatementImportService {
                 throw new BusinessRuleException("\"" + name + "\": " + e.getMessage(), "entries");
             }
         }
+        txs.flush();   // grava antes de guardar a versão de cada uma
+        UUID importId = touched.isEmpty() ? null : history.create(userId, account.getId(), created, settled, touched.entrySet().stream()
+                .map(e -> new StatementImportRepository.Item(e.getKey().getId(), e.getValue(), e.getKey().getVersion())).toList());
+        return new ImportResult(importId, created, settled, skipped);
+    }
+
+    // ---------- desfazer ----------
+
+    private static final int RECENT_IMPORTS = 5;
+
+    @Transactional(readOnly = true)
+    public List<ImportSummary> recent(UUID userId) {
+        return history.recent(userId, RECENT_IMPORTS).stream().map(batch -> {
+            Plan plan = plan(userId, batch.id());
+            return new ImportSummary(batch.id(), batch.accountId(), batch.accountName(), batch.createdAt(), batch.created(), batch.settled(),
+                    plan.remove().size(), plan.reopen().size(), plan.changed().stream()
+                            .map(t -> new ChangedLine(t.getDescription(), t.getAmount(), t.getCompetenceDate())).toList());
+        }).toList();
+    }
+
+    /**
+     * Desfaz uma importação: é a correção de um envio errado, por isso apaga o que ELA criou (mesmo liquidado) e devolve
+     * a prevista o que ela deu como pago. O que a pessoa alterou, estornou ou cancelou depois fica como está.
+     */
+    @Transactional
+    public UndoResult undo(UUID userId, UUID importId) {
+        if (!history.lock(userId, importId)) throw new NotFoundException("Importação não encontrada.");
+        Plan plan = plan(userId, importId);
+        for (FinancialTransaction t : plan.reopen()) {
+            t.planned(t.getDueDate() != null ? t.getDueDate() : t.getCompetenceDate());
+            t.importedFrom(null);
+        }
+        txs.deleteAll(plan.remove());
         txs.flush();
-        return new ImportResult(created, settled, skipped);
+        history.delete(importId);
+        return new UndoResult(plan.remove().size(), plan.reopen().size(), plan.changed().size());
+    }
+
+    private record Plan(List<FinancialTransaction> remove, List<FinancialTransaction> reopen, List<FinancialTransaction> changed) { }
+
+    private Plan plan(UUID userId, UUID importId) {
+        Plan plan = new Plan(new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
+        Map<UUID, StatementImportRepository.Item> items = history.items(importId).stream()
+                .collect(Collectors.toMap(StatementImportRepository.Item::transactionId, i -> i));
+        for (FinancialTransaction t : txs.findAllById(items.keySet())) {
+            if (!t.getUserId().equals(userId)) continue;
+            StatementImportRepository.Item item = items.get(t.getId());
+            if (t.getVersion() != item.version()) plan.changed().add(t);
+            else if (item.settledPlanned()) plan.reopen().add(t);
+            else plan.remove().add(t);
+        }
+        return plan;
     }
 
     /** Grava uma linha e devolve o id da transação resultante. */

@@ -159,4 +159,57 @@ class StatementImportIntegrationTest extends AbstractIntegrationTest {
                 Map.of("line", linha, "action", "SETTLE_PLANNED", "matchId", prevista)))).andExpect(status().isNotFound());
         getAs(dona, "/api/transactions/" + prevista).andExpect(jsonPath("$.status").value("PLANNED"));
     }
+
+    @Test
+    void desfazerApagaOQueCriouEReabreAsPrevistas() throws Exception {
+        MockHttpSession s = newUserSession();
+        String conta = newAccount(s, "Banco");
+        String aluguel = idOf(postAs(s, "/api/transactions", tx(conta, "EXPENSE", "Aluguel", "800.00", TODAY.plusDays(3), false)));
+        String modelo = idOf(postAs(s, "/api/recurring", Map.of("type", "EXPENSE", "description", "Internet", "amount", "99.90",
+                "accountId", conta, "startDate", YESTERDAY.toString(), "recurrence", Map.of("frequency", "MONTHLY"))));
+        var mercado = line("m", YESTERDAY, "-200.00", "Mercado");
+        var internet = line("i", YESTERDAY, "-99.90", "Internet");
+        var body = Map.of("accountId", conta, "entries", List.of(create(mercado),
+                Map.of("line", line("a", YESTERDAY, "-800.00", "Aluguel"), "action", "SETTLE_PLANNED", "matchId", aluguel),
+                Map.of("line", internet, "action", "SETTLE_RECURRING", "matchId", modelo, "matchDate", YESTERDAY.toString())));
+        String id = json(postAs(s, "/api/imports", body), "$.importId");
+        assertBalance(s, conta, -99.90);
+
+        getAs(s, "/api/imports").andExpect(jsonPath("$[0].id").value(id)).andExpect(jsonPath("$[0].toRemove").value(2))
+                .andExpect(jsonPath("$[0].toReopen").value(1)).andExpect(jsonPath("$[0].changed", hasSize(0)));
+        postAs(s, "/api/imports/" + id + "/undo", null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.removed").value(2)).andExpect(jsonPath("$.reopened").value(1)).andExpect(jsonPath("$.kept").value(0));
+
+        assertBalance(s, conta, 1000.00);
+        getAs(s, "/api/transactions/" + aluguel).andExpect(jsonPath("$.status").value("PLANNED"))
+                .andExpect(jsonPath("$.dueDate").value(TODAY.plusDays(3).toString()));
+        getAs(s, "/api/transactions").andExpect(jsonPath("$.totalElements").value(1));
+        getAs(s, "/api/imports").andExpect(jsonPath("$", hasSize(0)));
+        postAs(s, "/api/imports/preview", Map.of("accountId", conta, "lines", List.of(mercado, internet)))
+                .andExpect(jsonPath("$.lines[*].status", contains("NEW", "RECURRING")));
+        postAs(s, "/api/imports/" + id + "/undo", null).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void desfazerMantemOQueFoiAlteradoDepoisENaoAceitaOutraPessoa() throws Exception {
+        MockHttpSession s = newUserSession();
+        String conta = newAccount(s, "Banco");
+        var editada = line("e", YESTERDAY, "-10.00", "Editada");
+        var estornada = line("r", YESTERDAY, "-20.00", "Estornada");
+        var intacta = line("n", YESTERDAY, "-30.00", "Intacta");
+        String id = json(postAs(s, "/api/imports", Map.of("accountId", conta,
+                "entries", List.of(create(editada), create(estornada), create(intacta)))), "$.importId");
+
+        String idEditada = json(getAs(s, "/api/transactions?q=Editada"), "$.content[0].id");
+        var alterada = tx(conta, "EXPENSE", "Editada por mim", "10.00", YESTERDAY, true);
+        putAs(s, "/api/transactions/" + idEditada, alterada).andExpect(status().isOk());
+        String idEstornada = json(getAs(s, "/api/transactions?q=Estornada"), "$.content[0].id");
+        postAs(s, "/api/transactions/" + idEstornada + "/reverse", null).andExpect(status().isOk());
+
+        postAs(newUserSession(), "/api/imports/" + id + "/undo", null).andExpect(status().isNotFound());
+        getAs(s, "/api/imports").andExpect(jsonPath("$[0].toRemove").value(1)).andExpect(jsonPath("$[0].changed", hasSize(2)));
+        postAs(s, "/api/imports/" + id + "/undo", null).andExpect(jsonPath("$.removed").value(1)).andExpect(jsonPath("$.kept").value(2));
+        assertBalance(s, conta, 990.00);
+        getAs(s, "/api/transactions").andExpect(jsonPath("$.totalElements").value(3));
+    }
 }
