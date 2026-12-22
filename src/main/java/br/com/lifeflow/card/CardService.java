@@ -113,7 +113,7 @@ public class CardService {
 
     @Transactional
     public PurchaseResponse createPurchase(UUID userId, PurchaseRequest req) {
-        CreditCard card = requireCard(userId, req.cardId());
+        CreditCard card = lockCard(userId, req.cardId());
         if (!card.isActive()) {
             throw new BusinessRuleException("O cartão está inativo.", "cardId");
         }
@@ -156,6 +156,7 @@ public class CardService {
     @Transactional
     public void deletePurchase(UUID userId, UUID id) {
         CardPurchase purchase = requirePurchase(userId, id);
+        lockCard(userId, purchase.getCardId());
         List<CardInstallment> parts = installments.findByPurchaseIdOrderByNumberAsc(id);
         Set<UUID> invoiceIds = parts.stream().map(CardInstallment::getInvoiceId).collect(Collectors.toSet());
         if (!invoiceIds.isEmpty() && payments.existsByInvoiceIdIn(invoiceIds)) {
@@ -206,11 +207,12 @@ public class CardService {
         return new InvoiceDetail(summary(invoice, card, totals), lines, paid);
     }
 
-    /** Pagamento total ou parcial. Bloqueia a fatura (lock) para que pagamentos simultâneos não paguem a mais. */
+    /** Pagamento total ou parcial. Bloqueia cartão e fatura para que ações simultâneas não paguem a mais. */
     @Transactional
     public InvoiceDetail payInvoice(UUID userId, UUID invoiceId, PayInvoiceRequest req) {
+        UUID cardId = invoices.findCardId(invoiceId, userId).orElseThrow(() -> new NotFoundException("Fatura não encontrada."));
+        CreditCard card = lockCard(userId, cardId);
         CardInvoice invoice = invoices.findForUpdate(invoiceId, userId).orElseThrow(() -> new NotFoundException("Fatura não encontrada."));
-        CreditCard card = requireCard(userId, invoice.getCardId());
         List<CardInstallment> parts = installments.findByInvoiceId(invoiceId);
         BigDecimal total = parts.stream().map(CardInstallment::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal alreadyPaid = payments.findByInvoiceId(invoiceId).stream().map(InvoicePayment::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -301,6 +303,10 @@ public class CardService {
     }
 
     // ---------- validações ----------
+
+    private CreditCard lockCard(UUID userId, UUID cardId) {
+        return cards.findForUpdate(cardId, userId).orElseThrow(() -> new NotFoundException("Cartão não encontrado."));
+    }
 
     private CreditCard requireCard(UUID userId, UUID id) {
         return cards.findByIdAndUserId(id, userId).orElseThrow(() -> new NotFoundException("Cartão não encontrado."));

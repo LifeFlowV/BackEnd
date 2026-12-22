@@ -17,6 +17,11 @@ public interface FinancialTransactionRepository extends JpaRepository<FinancialT
 
     List<FinancialTransaction> findByUserIdAndTransferGroupId(UUID userId, UUID transferGroupId);
 
+    /** Bloqueia as duas pontas sempre na mesma ordem: estornos simultâneos, um por cada ponta, esperam em vez de travar. */
+    @Query(value = "select id from financial_transaction where user_id = :userId and transfer_group_id = :group order by id for update",
+            nativeQuery = true)
+    List<UUID> lockTransferGroup(@Param("userId") UUID userId, @Param("group") UUID group);
+
     boolean existsBySourceTypeAndSourceIdAndSourceRef(SourceType sourceType, UUID sourceId, LocalDate sourceRef);
 
     List<FinancialTransaction> findByUserIdAndSourceTypeAndSourceId(UUID userId, SourceType sourceType, UUID sourceId);
