@@ -8,6 +8,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -23,6 +24,11 @@ public interface FinancialTransactionRepository extends JpaRepository<FinancialT
     List<UUID> lockTransferGroup(@Param("userId") UUID userId, @Param("group") UUID group);
 
     boolean existsBySourceTypeAndSourceIdAndSourceRef(SourceType sourceType, UUID sourceId, LocalDate sourceRef);
+
+    /** Libera a data de uma conta recorrente cujo pagamento foi estornado, para ela voltar a ficar em aberto. */
+    @Modifying
+    @Query("update FinancialTransaction t set t.sourceRef = null where t.id = :id")
+    void releaseOccurrence(@Param("id") UUID id);
 
     List<FinancialTransaction> findByUserIdAndSourceTypeAndSourceId(UUID userId, SourceType sourceType, UUID sourceId);
 
