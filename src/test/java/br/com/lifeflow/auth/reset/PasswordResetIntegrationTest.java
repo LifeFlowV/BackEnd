@@ -19,7 +19,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
@@ -37,7 +37,7 @@ class PasswordResetIntegrationTest extends AbstractIntegrationTest {
 
     private static final Pattern LINK = Pattern.compile("https://app\\.exemplo\\.test/redefinir-senha#token=([A-Za-z0-9_-]+)");
 
-    @MockBean
+    @MockitoBean
     private EmailSender emailSender;
     @Autowired
     private JdbcTemplate jdbc;

@@ -26,6 +26,21 @@ Compras no cartão exigem ao menos R$ 0,01 por parcela. Uma combinação de valo
 
 Fechamento e vencimento em dias inexistentes usam o último dia do mês. Se o vencimento ajustado não for posterior ao fechamento ajustado, vence no mês seguinte. Faturas já existentes mantêm suas datas; a regra de cálculo não reescreve registros históricos.
 
+## Conta e recuperação de senha
+
+`POST /api/auth/password/forgot` (`email`) responde 202 exista ou não a conta e envia um link de uso único, válido por 30 minutos. `POST /api/auth/password/reset` (`token`, `newPassword`) troca a senha e encerra as sessões abertas. Trocar a senha em `/api/auth/password` encerra as outras sessões.
+
+O envio por e-mail vem desativado (a API responde 503). Para ativar no Render, crie uma conta gratuita no [Brevo](https://www.brevo.com/), valide um remetente, gere uma chave de API e defina:
+
+| Variável | Valor |
+|---|---|
+| `MAIL_PROVIDER` | `brevo` |
+| `BREVO_API_KEY` | a chave de API (secreta) |
+| `MAIL_FROM` | o e-mail remetente validado no Brevo |
+| `APP_BASE_URL` | o endereço do site, por exemplo `https://seu-site.vercel.app` |
+
+Em desenvolvimento, `MAIL_PROVIDER=log APP_BASE_URL=http://localhost:5173` escreve o link no log em vez de enviar. Esse modo é recusado no perfil `prod`.
+
 ## Testes e build
 
 Os testes de integração usam PostgreSQL local do perfil `test`, configurado em `src/test/resources/application-test.yml`. Execute `mvn test` com o banco de teste disponível. O pacote pode ser criado com `mvn -DskipTests package`.

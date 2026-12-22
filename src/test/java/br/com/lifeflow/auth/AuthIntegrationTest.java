@@ -198,4 +198,10 @@ class AuthIntegrationTest extends AbstractIntegrationTest {
                         .content("{\"email\":\"alguem@exemplo.com\"}"))
                 .andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.detail").exists());
     }
+
+    @Test
+    void senhaEnormeNoLoginRespondeComoSenhaErradaENaoComErroInterno() throws Exception {
+        String email = register(uniqueEmail());
+        loginFrom("10.3.0.1", email, "á1".repeat(60)).andExpect(status().isUnauthorized());
+    }
 }
