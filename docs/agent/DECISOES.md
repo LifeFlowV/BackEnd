@@ -64,3 +64,11 @@ Atualizado em 2026-10-30. Novas decisões: adicionar data, contexto, alternativa
 **Decisão:** calcular na hora; gravar só preferências e dispensas; avisar dentro do app e, se o usuário permitir, pelo navegador enquanto o app estiver aberto. A API devolve `remindOn` para o app de celular agendar notificações locais depois.  
 **Consequências e riscos:** não há aviso com o app fechado até a entrega do celular. A migração é a V13 e depende da ordem V11, V12, V13 (o Flyway recusa versão menor aplicada depois).  
 **Status:** proposta no PR, aguarda revisão.
+
+## D-010 — Importação de extrato por arquivo (OFX/CSV)
+**Data:** 2026-12-22  
+**Contexto:** melhoria escolhida na rodada autônoma que Alisson liberou, para lançar receitas e despesas sem digitar. D-003 e LF-009 deixam integrações bancárias fora do escopo; aqui não há conexão com banco, só um arquivo que a própria pessoa baixa e envia.  
+**Opções:** ler o arquivo no servidor (envio do arquivo inteiro e outro leitor para o modo demonstração) ou no aparelho; lançar tudo direto ou passar por conferência.  
+**Decisão:** o arquivo é lido no aparelho e só as linhas vão ao servidor; conferência antes de gravar; lançamentos importados entram liquidados na data do extrato e pelas regras normais; conta prevista ou recorrente de mesmo valor é dada como paga; pagamento de fatura ou parcela fica desmarcado; importação é tudo ou nada; `import_ref` (V15) impede lançar a mesma linha duas vezes na mesma conta.  
+**Consequências e riscos:** não há "desfazer importação" (um lançamento liquidado só sai por estorno, um a um), e incluir isso exige decidir se muda essa regra. O reconhecimento de duplicados por valor e data é uma sugestão e pode errar, por isso a pessoa confere. Os formatos de CSV foram testados com exemplos escritos para isso, não com extratos reais. Extrato de cartão de crédito em OFX é recusado.  
+**Status:** proposta no PR, aguarda revisão de Alisson.
