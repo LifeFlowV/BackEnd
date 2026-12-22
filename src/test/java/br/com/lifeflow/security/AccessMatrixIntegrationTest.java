@@ -100,6 +100,10 @@ class AccessMatrixIntegrationTest extends AbstractIntegrationTest {
         String reserve = JsonPath.read(postAs(a, "/api/events/" + event + "/plan/reserves", Map.of("amount", 5))
                 .andReturn().getResponse().getContentAsString(), "$.reserves[0].id");
 
+        String goal = create(a, "/api/goals", Map.of("name", "Meta A", "targetAmount", 500));
+        String goalEntry = JsonPath.read(postAs(a, "/api/goals/" + goal + "/entries", Map.of("amount", 5))
+                .andReturn().getResponse().getContentAsString(), "$.entries[0].id");
+
         var imported = postAs(a, "/api/imports", Map.of("accountId", account, "entries",
                 List.of(Map.of("line", Map.of("ref", "ref-a", "date", day, "amount", -3, "description", "Extrato A"), "action", "CREATE"))));
         String statement = JsonPath.read(imported.andReturn().getResponse().getContentAsString(), "$.importId");
@@ -132,7 +136,10 @@ class AccessMatrixIntegrationTest extends AbstractIntegrationTest {
         bodies.put("POST /api/events/{eventId}/plan/reserves", Map.of("amount", 1));
         bodies.put("POST /api/events/{eventId}/plan/items/{itemId}/card-purchase", Map.of("purchaseId", purchase));
 
-        Map<String, String> ids = Map.ofEntries(Map.entry("accounts", account), Map.entry("categories", category), Map.entry("tags", tag),
+        bodies.put("PUT /api/goals/{id}", Map.of("name", "Invadida", "targetAmount", 1));
+        bodies.put("POST /api/goals/{id}/entries", Map.of("amount", 1));
+
+        Map<String, String> ids = Map.ofEntries(Map.entry("goals", goal), Map.entry("accounts", account), Map.entry("categories", category), Map.entry("tags", tag),
                 Map.entry("payment-methods", method), Map.entry("credit-cards", card), Map.entry("purchases", purchase),
                 Map.entry("invoices", invoice), Map.entry("debts", debt), Map.entry("tasks", task), Map.entry("events", event),
                 Map.entry("imports", statement), Map.entry("recurring", recurring), Map.entry("transactions", transaction), Map.entry("budgets", budget));
@@ -141,7 +148,7 @@ class AccessMatrixIntegrationTest extends AbstractIntegrationTest {
         for (String[] route : routes()) {
             String path = route[1];
             if (!path.contains("{")) continue;
-            String url = path.replace("{eventId}", event).replace("{itemId}", item).replace("{reserveId}", reserve);
+            String url = path.replace("{eventId}", event).replace("{itemId}", item).replace("{reserveId}", reserve).replace("{entryId}", goalEntry);
             if (path.startsWith("/api/debts/installments/")) {
                 url = url.replace("{id}", installment);
             } else if (url.contains("{id}")) {
@@ -207,7 +214,7 @@ class AccessMatrixIntegrationTest extends AbstractIntegrationTest {
 
         // ---------- as listas de B não trazem nada de A, e os dados de A continuam iguais ----------
         Pattern foreign = Pattern.compile(String.join("|", account, category, tag, method, card, purchase, invoice, debt, installment,
-                task, event, recurring, transaction, budget, item, reserve, statement));
+                task, event, recurring, transaction, budget, item, reserve, statement, goal, goalEntry));
         for (String url : listUrls(month)) {
             assertThat(foreign.matcher(body(b, url)).find()).as("vazamento em " + url).isFalse();
         }
@@ -222,14 +229,14 @@ class AccessMatrixIntegrationTest extends AbstractIntegrationTest {
         return List.of("/api/accounts", "/api/categories", "/api/tags", "/api/payment-methods", "/api/credit-cards", "/api/invoices",
                 "/api/debts", "/api/debts/summary", "/api/debts/installments?from=" + from + "&to=" + to, "/api/tasks", "/api/events",
                 "/api/recurring", "/api/recurring/occurrences?from=" + from + "&to=" + to, "/api/transactions", "/api/budgets?month=" + month,
-                "/api/event-plans", "/api/imports", "/api/reminders?ahead=30", "/api/calendar?from=" + from + "&to=" + to, "/api/dashboard",
+                "/api/event-plans", "/api/goals", "/api/imports", "/api/reminders?ahead=30", "/api/calendar?from=" + from + "&to=" + to, "/api/dashboard",
                 "/api/reports/obligations", "/api/reports/financial?from=" + from + "&to=" + to);
     }
 
     private List<String> snapshot(MockHttpSession session, String account, String month) throws Exception {
         List<String> out = new ArrayList<>();
         for (String url : List.of("/api/accounts/" + account, "/api/transactions", "/api/debts", "/api/credit-cards", "/api/invoices",
-                "/api/tasks", "/api/events", "/api/recurring", "/api/budgets?month=" + month, "/api/event-plans", "/api/imports", "/api/categories", "/api/tags")) {
+                "/api/tasks", "/api/events", "/api/recurring", "/api/budgets?month=" + month, "/api/event-plans", "/api/goals", "/api/imports", "/api/categories", "/api/tags")) {
             out.add(body(session, url));
         }
         return out;

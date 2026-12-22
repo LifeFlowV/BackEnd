@@ -107,3 +107,11 @@ Também mudou: com conta a pagar vinculada, o "falta guardar" usa o valor real d
 **Decisão:** GitHub Actions no repositório privado, arquivo cifrado com senha que fica com o responsável, teste de restauração a cada execução e retenção de 30 dias. Ver `COPIA_DO_BANCO.md`.  
 **Consequências e riscos:** o endereço do banco com senha passa a existir também nos segredos do GitHub; perder a senha da cópia inutiliza os arquivos; dados de conta excluída permanecem nas cópias por até 30 dias.  
 **Status:** proposta no PR, aguarda revisão.
+
+## D-013 — Metas de economia
+**Data:** 2026-12-22  
+**Contexto:** escolha de Alisson entre as funções grandes propostas.  
+**Opções:** guardar como transferência para uma conta separada, ou reserva virtual como a dos eventos.  
+**Decisão:** reserva virtual, com prazo opcional e quanto guardar por mês. O guardado sai do "livre até o fim do mês" e do "disponível".  
+**Consequências e riscos:** quem de fato move o dinheiro para uma poupança cadastrada no app continua com ele no saldo consolidado, e a meta o marca como não livre. Migração V21 (só tabelas novas, com RLS).  
+**Status:** em PR, aguarda revisão de Alisson.

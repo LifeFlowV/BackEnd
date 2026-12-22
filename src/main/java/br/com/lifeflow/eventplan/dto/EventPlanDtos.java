@@ -75,11 +75,12 @@ public final class EventPlanDtos {
                               BigDecimal estimated, BigDecimal paid, BigDecimal reserved, BigDecimal held, BigDecimal toReserve,
                               BigDecimal perWeek) { }
 
-    /** {@code available} = saldo consolidado das contas menos o que está guardado para eventos. */
     /**
+     * @param available        saldo das contas menos o guardado para eventos ({@code totalHeld}) e para metas
+     *                         ({@code goalsSaved}).
      * @param totalHeldInBills parte de {@code totalHeld} guardada para contas e faturas que já vencem até o fim deste mês
      *                         (ou estão atrasadas). Quem soma "guardado" com "a pagar" desconta isso para não contar duas vezes.
      */
-    public record PlansOverview(BigDecimal consolidatedBalance, BigDecimal totalHeld, BigDecimal totalHeldInBills, BigDecimal available,
-                                BigDecimal totalToReserve, List<PlanSummary> events) { }
+    public record PlansOverview(BigDecimal consolidatedBalance, BigDecimal totalHeld, BigDecimal totalHeldInBills, BigDecimal goalsSaved,
+                                BigDecimal available, BigDecimal totalToReserve, List<PlanSummary> events) { }
 }

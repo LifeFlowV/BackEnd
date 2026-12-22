@@ -48,6 +48,14 @@ repositórios lado a lado.
 - Em eventos que se repetem, cada data tem o próprio planejamento: todas as rotas de `/plan` recebem `?occurrence=AAAA-MM-DD`. `POST /plan/copy` repete os custos de outra data. Mudar a série leva junto o planejamento das datas em aberto.
 - `POST /plan/items/{itemId}/card-purchase` lança a compra no cartão (`cardId`, `amount`, `installments`, `date`) ou vincula uma já lançada (`purchaseId`); `DELETE` desfaz só o vínculo. A compra conta como a pagar até a fatura ser quitada.
 
+## Metas de economia
+
+`GET /api/goals` devolve as metas com o guardado, o que falta, quanto guardar por mês até o prazo e os lançamentos. `POST /api/goals`, `PUT` e `DELETE /api/goals/{id}` criam, editam e excluem; `POST /api/goals/{id}/entries` guarda (valor positivo) ou retira (negativo).
+
+- Como a reserva de eventos, o guardado é virtual: não cria lançamento nem muda saldo de conta, só sai do "disponível" (`goalsSaved` em `/api/event-plans`).
+- Quanto por mês = o que falta ÷ meses até o prazo, contando o mês atual e o do prazo, arredondado para cima.
+- Excluir a meta apaga os lançamentos dela e o dinheiro volta a ficar livre.
+
 ## Seus dados
 
 `GET /api/user-data/export` devolve um arquivo JSON com tudo o que a pessoa registrou (sem a senha).
