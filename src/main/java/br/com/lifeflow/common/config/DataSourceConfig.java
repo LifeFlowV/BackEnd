@@ -42,6 +42,8 @@ public class DataSourceConfig {
         config.setMinimumIdle(0);
         config.setConnectionTimeout(30_000);
         config.setValidationTimeout(5_000);
+        // -1 só no treino do Dockerfile, que sobe o servidor sem banco. O padrão (1) falha se o banco não responder.
+        config.setInitializationFailTimeout(Long.parseLong(environment.getProperty("DB_INIT_FAIL_TIMEOUT", "1")));
         config.addDataSourceProperty("prepareThreshold", "0");
         return new HikariDataSource(config);
     }
