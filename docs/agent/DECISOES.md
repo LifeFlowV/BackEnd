@@ -56,3 +56,11 @@ Atualizado em 2026-10-30. Novas decisões: adicionar data, contexto, alternativa
 **Consequências:** caso inválido passa de HTTP 409 genérico para 422 orientado ao formulário. Correção de cálculo só se aplica a faturas novas; sem saneamento histórico automático.  
 **Evidência:** [LF003_2026-10-30.md](LF003_2026-10-30.md), 154 testes aprovados após reproduzir sete falhas nos 12 casos novos.  
 **Status:** proposta implementada e testada em branch; aguarda revisão, sem merge/deploy.
+
+## D-008 — Lembretes calculados, sem serviço de envio
+**Data:** 2026-12-22  
+**Contexto:** pedido de avisar sobre compromissos, tarefas e contas a vencer, com o usuário ausente e autonomia para decidir o desenho.  
+**Opções:** tarefa agendada gravando notificações (o servidor gratuito hiberna e perderia horários); e-mail ou push (exige serviço externo, chaves e possivelmente custo); cálculo na hora sobre o calendário.  
+**Decisão:** calcular na hora; gravar só preferências e dispensas; avisar dentro do app e, se o usuário permitir, pelo navegador enquanto o app estiver aberto. A API devolve `remindOn` para o app de celular agendar notificações locais depois.  
+**Consequências e riscos:** não há aviso com o app fechado até a entrega do celular. A migração é a V13 e depende da ordem V11, V12, V13 (o Flyway recusa versão menor aplicada depois).  
+**Status:** proposta no PR, aguarda revisão.

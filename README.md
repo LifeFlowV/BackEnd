@@ -30,6 +30,15 @@ O serviço inicia em `http://localhost:8080`. As migrações Flyway são aplicad
 - Evento realizado, não realizado ou cancelado libera a reserva. Excluir o evento remove o planejamento, mas não as despesas já lançadas.
 - Vale apenas para eventos sem repetição.
 
+## Lembretes
+
+Calculados na hora a partir da agenda e das contas; nada é copiado nem agendado no servidor. Somente preferências e dispensas são gravadas (`V13__lembretes.sql`).
+
+- `GET /api/reminders?ahead=N` (0 a 30): itens pendentes que já pedem aviso. Com `ahead`, inclui os que passam a valer nos próximos N dias, com o dia do aviso em `remindOn` (para agendar notificações no aparelho).
+- `GET/PUT /api/reminders/settings`: antecedência por grupo (padrão: compromissos 1 dia, tarefas no dia, contas 3 dias).
+- `POST /api/reminders/dismissals` com `{"keys":[...]}` dispensa; `DELETE` no mesmo caminho restaura tudo. Remarcar o item cria uma chave nova e o lembrete volta.
+- Contas atrasadas aparecem por até 180 dias e tarefas por 90; tarefa repetida atrasada gera um único aviso. Compromisso que já passou não aparece.
+
 ## Regras de parcelas e faturas
 
 Compras no cartão exigem ao menos R$ 0,01 por parcela. Uma combinação de valor e quantidade que gere parcela zerada é recusada com HTTP 422 no campo `installments`, antes de salvar a compra. O rateio distribui centavos extras desde a primeira parcela.
