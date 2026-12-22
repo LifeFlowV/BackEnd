@@ -12,6 +12,7 @@ import br.com.lifeflow.common.exception.NotFoundException;
 import br.com.lifeflow.common.money.MoneyRules;
 import br.com.lifeflow.debt.DebtService;
 import br.com.lifeflow.debt.domain.InstallmentStatus;
+import br.com.lifeflow.eventplan.EventCostItemRepository;
 import br.com.lifeflow.recurring.RecurringService;
 import br.com.lifeflow.recurring.RecurringTemplate;
 import br.com.lifeflow.recurring.RecurringTemplateRepository;
@@ -51,12 +52,13 @@ public class StatementImportService {
     private final CardService cards;
     private final DebtService debts;
     private final StatementImportRepository history;
+    private final EventCostItemRepository costItems;
     private final Clock clock;
 
     public StatementImportService(FinancialTransactionRepository txs, AccountRepository accounts, CategoryRepository categories,
                                   RecurringTemplateRepository templates, TransactionService transactions, RecurringService recurring,
                                   CardService cards, DebtService debts, StatementImportRepository history,
-                                  Clock clock) {
+                                  EventCostItemRepository costItems, Clock clock) {
         this.txs = txs;
         this.accounts = accounts;
         this.categories = categories;
@@ -66,6 +68,7 @@ public class StatementImportService {
         this.cards = cards;
         this.debts = debts;
         this.history = history;
+        this.costItems = costItems;
         this.clock = clock;
     }
 
@@ -159,21 +162,32 @@ public class StatementImportService {
     }
 
     /**
-     * Desfaz uma importação: é a correção de um envio errado, por isso apaga o que ELA criou (mesmo liquidado) e devolve
-     * a prevista o que ela deu como pago. O que a pessoa alterou, estornou ou cancelou depois fica como está.
+     * Desfaz uma importação. Como no resto do app, o que está liquidado não é apagado nem volta a previsto: cada
+     * lançamento dela é ESTORNADO. A conta prevista que ela deu como paga volta a ficar em aberto (um novo lançamento
+     * previsto, igual) e a data da conta recorrente é liberada. A linha do extrato pode ser importada de novo.
+     * O que a pessoa alterou, estornou ou cancelou depois fica como está.
      */
     @Transactional
     public UndoResult undo(UUID userId, UUID importId) {
         if (!history.lock(userId, importId)) throw new NotFoundException("Importação não encontrada.");
         Plan plan = plan(userId, importId);
         for (FinancialTransaction t : plan.reopen()) {
-            t.planned(t.getDueDate() != null ? t.getDueDate() : t.getCompetenceDate());
-            t.importedFrom(null);
+            FinancialTransaction open = txs.save(t.openCopy());
+            costItems.findByUserIdAndTransactionId(userId, t.getId()).forEach(item -> item.setTransactionId(open.getId()));
+            reverse(t);
         }
-        txs.deleteAll(plan.remove());
+        for (FinancialTransaction t : plan.remove()) {
+            if (t.getSourceType() == SourceType.RECURRING) txs.releaseOccurrence(t.getId());
+            reverse(t);
+        }
         txs.flush();
         history.delete(importId);
         return new UndoResult(plan.remove().size(), plan.reopen().size(), plan.changed().size());
+    }
+
+    private void reverse(FinancialTransaction t) {
+        t.importedFrom(null);
+        transactions.reverseImported(t);
     }
 
     private record Plan(List<FinancialTransaction> remove, List<FinancialTransaction> reopen, List<FinancialTransaction> changed) { }

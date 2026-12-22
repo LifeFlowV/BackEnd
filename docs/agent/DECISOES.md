@@ -87,7 +87,7 @@ Também mudou: com conta a pagar vinculada, o "falta guardar" usa o valor real d
 **Contexto:** melhoria escolhida na rodada autônoma que Alisson liberou, para lançar receitas e despesas sem digitar. D-003 e LF-009 deixam integrações bancárias fora do escopo; aqui não há conexão com banco, só um arquivo que a própria pessoa baixa e envia.  
 **Opções:** ler o arquivo no servidor (envio do arquivo inteiro e outro leitor para o modo demonstração) ou no aparelho; lançar tudo direto ou passar por conferência.  
 **Decisão:** o arquivo é lido no aparelho e só as linhas vão ao servidor; conferência antes de gravar; lançamentos importados entram liquidados na data do extrato e pelas regras normais; conta prevista ou recorrente de mesmo valor é dada como paga; pagamento de fatura ou parcela fica desmarcado; importação é tudo ou nada; `import_ref` (V15) impede lançar a mesma linha duas vezes na mesma conta.  
-**Desfazer importação (V20):** exceção à regra de que liquidado só sai por estorno, porque é a correção de um arquivo ou conta errados. Apaga só o que aquela importação criou, devolve a prevista o que ela deu como pago e mantém o que foi alterado, estornado ou cancelado depois. Está em commit separado: se Alisson preferir manter a regra, basta retirá-lo.  
+**Desfazer importação (V20; alterado em 2026-12-22 a pedido de Alisson):** segue a regra geral de que liquidado só sai por estorno. Cada lançamento da importação é estornado (contrapartida na data da liquidação original, para o saldo de cada dia ficar correto); a conta prevista que ela deu como paga volta como um novo lançamento previsto igual, e o item de custo de evento passa a apontar para ele; a data de conta recorrente é liberada. As linhas podem ser importadas de novo. O que foi alterado, estornado ou cancelado depois fica como está.  
 **Consequências e riscos:** o reconhecimento de duplicados por valor e data é uma sugestão e pode errar, por isso a pessoa confere. Os formatos de CSV foram testados com exemplos escritos para isso, não com extratos reais. Extrato de cartão de crédito em OFX é recusado.  
 **Status:** proposta no PR, aguarda revisão de Alisson.
 
@@ -97,4 +97,13 @@ Também mudou: com conta a pagar vinculada, o "falta guardar" usa o valor real d
 **Opções:** exclusão imediata, ou desativar e apagar depois de um prazo (exigiria tarefa agendada, que o servidor gratuito não garante).  
 **Decisão:** cópia em um arquivo JSON e exclusão imediata, com senha e a palavra EXCLUIR; as tabelas são descobertas pela coluna `user_id`.  
 **Consequências e riscos:** não há como recuperar uma conta excluída pelo app; cópias de segurança do provedor do banco seguem o prazo dele. Tabela nova com dados de uma pessoa precisa ter `user_id` (ou ser apagada em cascata).  
+**Status:** proposta no PR, aguarda revisão.
+
+
+## D-012 — Cópia diária do banco pelo GitHub Actions
+**Data:** 2026-12-22  
+**Contexto:** o plano gratuito do Supabase não faz cópia, e a hospedagem do servidor está sendo reavaliada.  
+**Opções:** agendar no servidor (depende do Render, que dorme), no computador de uma pessoa (precisa estar ligado), plano pago do Supabase, ou GitHub Actions.  
+**Decisão:** GitHub Actions no repositório privado, arquivo cifrado com senha que fica com o responsável, teste de restauração a cada execução e retenção de 30 dias. Ver `COPIA_DO_BANCO.md`.  
+**Consequências e riscos:** o endereço do banco com senha passa a existir também nos segredos do GitHub; perder a senha da cópia inutiliza os arquivos; dados de conta excluída permanecem nas cópias por até 30 dias.  
 **Status:** proposta no PR, aguarda revisão.

@@ -96,6 +96,17 @@ public class FinancialTransaction extends UserOwnedEntity {
         this.settledDate = null;
     }
 
+    /** A mesma conta, de novo em aberto (usada quando o pagamento é estornado ao desfazer uma importação). */
+    public FinancialTransaction openCopy() {
+        FinancialTransaction copy = new FinancialTransaction(getUserId(), type, description, amount, competenceDate, accountId);
+        copy.categoryId = categoryId;
+        copy.paymentMethodId = paymentMethodId;
+        copy.notes = notes;
+        copy.tagIds.addAll(tagIds);
+        copy.planned(dueDate != null ? dueDate : competenceDate);
+        return copy;
+    }
+
     public void settle(LocalDate date) {
         this.status = TransactionStatus.SETTLED;
         this.settledDate = date;

@@ -161,7 +161,7 @@ class StatementImportIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void desfazerApagaOQueCriouEReabreAsPrevistas() throws Exception {
+    void desfazerEstornaOQueCriouEReabreAsPrevistas() throws Exception {
         MockHttpSession s = newUserSession();
         String conta = newAccount(s, "Banco");
         String aluguel = idOf(postAs(s, "/api/transactions", tx(conta, "EXPENSE", "Aluguel", "800.00", TODAY.plusDays(3), false)));
@@ -181,13 +181,70 @@ class StatementImportIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.removed").value(2)).andExpect(jsonPath("$.reopened").value(1)).andExpect(jsonPath("$.kept").value(0));
 
         assertBalance(s, conta, 1000.00);
-        getAs(s, "/api/transactions/" + aluguel).andExpect(jsonPath("$.status").value("PLANNED"))
-                .andExpect(jsonPath("$.dueDate").value(TODAY.plusDays(3).toString()));
-        getAs(s, "/api/transactions").andExpect(jsonPath("$.totalElements").value(1));
+        // nada é apagado: os três pagamentos ficam estornados, cada um com a contrapartida, e o aluguel volta em aberto
+        getAs(s, "/api/transactions/" + aluguel).andExpect(jsonPath("$.status").value("SETTLED"))
+                .andExpect(jsonPath("$.reversed").value(true));
+        getAs(s, "/api/transactions?size=50").andExpect(jsonPath("$.totalElements").value(7))
+                .andExpect(jsonPath("$.content[?(@.reversed==true)]", hasSize(3)))
+                .andExpect(jsonPath("$.content[?(@.reversalOfId!=null)]", hasSize(3)));
+        getAs(s, "/api/transactions?status=PLANNED").andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].description").value("Aluguel"))
+                .andExpect(jsonPath("$.content[0].dueDate").value(TODAY.plusDays(3).toString()));
+        getAs(s, "/api/transactions/summary").andExpect(jsonPath("$.expense").value(0))
+                .andExpect(jsonPath("$.plannedExpense").value(800.0));
         getAs(s, "/api/imports").andExpect(jsonPath("$", hasSize(0)));
-        postAs(s, "/api/imports/preview", Map.of("accountId", conta, "lines", List.of(mercado, internet)))
-                .andExpect(jsonPath("$.lines[*].status", contains("NEW", "RECURRING")));
         postAs(s, "/api/imports/" + id + "/undo", null).andExpect(status().isNotFound());
+
+        // o mesmo arquivo pode ser enviado de novo, sem bloquear nem duplicar, e desfeito outra vez
+        postAs(s, "/api/imports/preview", Map.of("accountId", conta, "lines", List.of(mercado,
+                line("a", YESTERDAY, "-800.00", "Aluguel"), internet)))
+                .andExpect(jsonPath("$.lines[*].status", contains("NEW", "PLANNED", "RECURRING")));
+        String aberto = json(getAs(s, "/api/transactions?status=PLANNED"), "$.content[0].id");
+        var deNovo = Map.of("accountId", conta, "entries", List.of(create(mercado),
+                Map.of("line", line("a", YESTERDAY, "-800.00", "Aluguel"), "action", "SETTLE_PLANNED", "matchId", aberto),
+                Map.of("line", internet, "action", "SETTLE_RECURRING", "matchId", modelo, "matchDate", YESTERDAY.toString())));
+        String outra = json(postAs(s, "/api/imports", deNovo).andExpect(jsonPath("$.created").value(1))
+                .andExpect(jsonPath("$.settled").value(2)).andExpect(jsonPath("$.skipped").value(0)), "$.importId");
+        assertBalance(s, conta, -99.90);
+        postAs(s, "/api/imports", deNovo).andExpect(jsonPath("$.skipped").value(3));
+        postAs(s, "/api/imports/" + outra + "/undo", null).andExpect(jsonPath("$.removed").value(2))
+                .andExpect(jsonPath("$.reopened").value(1));
+        assertBalance(s, conta, 1000.00);
+        getAs(s, "/api/transactions?status=PLANNED").andExpect(jsonPath("$.totalElements").value(1));
+    }
+
+    @Test
+    void desfazerContaDeEventoMantemOCustoLigadoAContaEmAberto() throws Exception {
+        MockHttpSession s = newUserSession();
+        String conta = newAccount(s, "Banco");
+        String evento = idOf(postAs(s, "/api/events", Map.of("title", "Viagem", "date", TODAY.plusDays(10).toString(), "allDay", true)));
+        String item = json(postAs(s, "/api/events/" + evento + "/plan/items",
+                Map.of("description", "Hospedagem", "amount", "300.00")), "$.items[0].id");
+        String plano = "/api/events/" + evento + "/plan";
+        postAs(s, plano + "/items/" + item + "/expense",
+                Map.of("accountId", conta, "amount", "300.00", "date", TODAY.plusDays(2).toString(), "paid", false))
+                .andExpect(status().is2xxSuccessful());
+        String prevista = json(getAs(s, "/api/transactions?status=PLANNED"), "$.content[0].id");
+        String descricao = json(getAs(s, "/api/transactions?status=PLANNED"), "$.content[0].description");
+        String id = json(postAs(s, "/api/imports", Map.of("accountId", conta, "entries", List.of(
+                Map.of("line", line("h", YESTERDAY, "-300.00", descricao), "action", "SETTLE_PLANNED", "matchId", prevista)))), "$.importId");
+
+        postAs(s, "/api/imports/" + id + "/undo", null).andExpect(jsonPath("$.reopened").value(1));
+
+        String aberta = json(getAs(s, "/api/transactions?status=PLANNED"), "$.content[0].id");
+        getAs(s, plano).andExpect(jsonPath("$.items[0].transactionId").value(aberta))
+                .andExpect(jsonPath("$.items[0].transactionStatus").value("PLANNED"));
+    }
+
+    @Test
+    void desfazerAceitaDescricaoLongaDoExtrato() throws Exception {
+        MockHttpSession s = newUserSession();
+        String conta = newAccount(s, "Banco");
+        String id = json(postAs(s, "/api/imports", Map.of("accountId", conta,
+                "entries", List.of(create(line("l", YESTERDAY, "-10.00", "X".repeat(200)))))), "$.importId");
+
+        postAs(s, "/api/imports/" + id + "/undo", null).andExpect(status().isOk()).andExpect(jsonPath("$.removed").value(1));
+        assertBalance(s, conta, 1000.00);
     }
 
     @Test
@@ -210,6 +267,7 @@ class StatementImportIntegrationTest extends AbstractIntegrationTest {
         getAs(s, "/api/imports").andExpect(jsonPath("$[0].toRemove").value(1)).andExpect(jsonPath("$[0].changed", hasSize(2)));
         postAs(s, "/api/imports/" + id + "/undo", null).andExpect(jsonPath("$.removed").value(1)).andExpect(jsonPath("$.kept").value(2));
         assertBalance(s, conta, 990.00);
-        getAs(s, "/api/transactions").andExpect(jsonPath("$.totalElements").value(3));
+        // editada, estornada + contrapartida dela, intacta + contrapartida do desfazer
+        getAs(s, "/api/transactions").andExpect(jsonPath("$.totalElements").value(5));
     }
 }
