@@ -137,4 +137,65 @@ class AuthIntegrationTest extends AbstractIntegrationTest {
         mvc.perform(get("/api/auth/me")).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("X-Content-Type-Options", "nosniff"))
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("X-Frame-Options", "DENY"));
     }
+
+    private String register(String email) throws Exception {
+        mvc.perform(post("/api/auth/register").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content(registerJson(email, "senhaSegura1"))).andExpect(status().isCreated());
+        return email;
+    }
+
+    private org.springframework.test.web.servlet.ResultActions loginFrom(String origin, String email, String password) throws Exception {
+        return mvc.perform(post("/api/auth/login").with(csrf()).with(request -> {
+                    request.setRemoteAddr(origin);
+                    return request;
+                }).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"" + email + "\",\"password\":\"" + password + "\"}"));
+    }
+
+    @Test
+    void trocarDeOrigemNaoContornaOBloqueioDaConta() throws Exception {
+        String email = register(uniqueEmail());
+        for (int i = 0; i < 20; i++) {
+            loginFrom("10.0.0." + i, email, "errada123").andExpect(status().isUnauthorized());
+        }
+        loginFrom("10.0.1.1", email, "senhaSegura1").andExpect(status().isTooManyRequests());
+    }
+
+    @Test
+    void trocarASenhaEncerraAsOutrasSessoesEMantemAAtual() throws Exception {
+        String email = register(uniqueEmail());
+        MockHttpSession current = sessionFrom(loginFrom("10.1.0.1", email, "senhaSegura1").andReturn());
+        MockHttpSession other = sessionFrom(loginFrom("10.1.0.2", email, "senhaSegura1").andReturn());
+        getAs(other, "/api/auth/me").andExpect(status().isOk());
+
+        postAs(current, "/api/auth/password", java.util.Map.of("currentPassword", "senhaSegura1", "newPassword", "novaSenha2"))
+                .andExpect(status().isNoContent());
+
+        getAs(current, "/api/auth/me").andExpect(status().isOk());
+        getAs(other, "/api/auth/me").andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void adivinharASenhaAtualTemLimite() throws Exception {
+        MockHttpSession session = newUserSession();
+        java.util.Map<String, String> wrong = java.util.Map.of("currentPassword", "errada123", "newPassword", "novaSenha2");
+        for (int i = 0; i < 5; i++) postAs(session, "/api/auth/password", wrong).andExpect(status().isUnprocessableEntity());
+        postAs(session, "/api/auth/password", java.util.Map.of("currentPassword", "senhaSegura1", "newPassword", "novaSenha2"))
+                .andExpect(status().isTooManyRequests());
+    }
+
+    @Test
+    void emailLongoCadastraEAbreSessao() throws Exception {
+        String email = "a".repeat(60) + "@" + "b".repeat(60) + "." + UUID.randomUUID() + ".com";
+        register(email);
+        MockHttpSession session = sessionFrom(loginFrom("10.2.0.1", email, "senhaSegura1").andExpect(status().isOk()).andReturn());
+        getAs(session, "/api/auth/me").andExpect(status().isOk());
+    }
+
+    @Test
+    void semProvedorDeEmailARecuperacaoAvisaQueNaoEstaAtivada() throws Exception {
+        mvc.perform(post("/api/auth/password/forgot").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"alguem@exemplo.com\"}"))
+                .andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.detail").exists());
+    }
 }
