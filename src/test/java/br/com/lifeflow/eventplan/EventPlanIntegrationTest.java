@@ -149,6 +149,22 @@ class EventPlanIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void excluirItemCancelaAContaAPagarQueNasceuDele() throws Exception {
+        MockHttpSession s = newUserSession();
+        String account = account(s);
+        String id = event(s, "Show", 10);
+        String ticket = addItem(s, id, "Ingresso", "150.00", null);
+        ResultActions planned = postAs(s, plan(id) + "/items/" + ticket + "/expense",
+                Map.of("accountId", account, "amount", "150.00", "paid", false)).andExpect(status().isCreated());
+        String tx = JsonPath.<List<String>>read(planned.andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8),
+                "$.items[?(@.description=='Ingresso')].transactionId").get(0);
+
+        deleteAs(s, plan(id) + "/items/" + ticket).andExpect(status().isOk());
+
+        getAs(s, "/api/transactions/" + tx).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CANCELED"));
+    }
+
+    @Test
     void excluirAlternativaEscolhidaPassaAEscolhaEExcluirEventoLiberaAReserva() throws Exception {
         MockHttpSession s = newUserSession();
         account(s);
