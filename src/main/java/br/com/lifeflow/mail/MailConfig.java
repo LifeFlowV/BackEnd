@@ -26,7 +26,7 @@ class MailConfig {
     EmailSender emailSender(Environment environment,
                             @Value("${lifeflow.mail.provider:none}") String provider,
                             @Value("${lifeflow.mail.from:}") String from,
-                            @Value("${lifeflow.mail.from-name:Tempo e Troco}") String fromName,
+                            @Value("${lifeflow.mail.from-name:Cronograna}") String fromName,
                             @Value("${lifeflow.mail.brevo-api-key:}") String brevoApiKey) {
         return switch (provider.trim().toLowerCase(Locale.ROOT)) {
             case "brevo" -> brevo(brevoApiKey.trim(), from.trim(), fromName);

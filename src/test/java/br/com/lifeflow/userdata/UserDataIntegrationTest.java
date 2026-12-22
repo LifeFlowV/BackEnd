@@ -27,7 +27,7 @@ class UserDataIntegrationTest extends AbstractIntegrationTest {
 
         var response = getAs(s, "/api/user-data/export").andReturn().getResponse();
         assertThat(response.getStatus()).isEqualTo(200);
-        assertThat(response.getHeader("Content-Disposition")).contains("attachment").contains("tempo-e-troco-dados-");
+        assertThat(response.getHeader("Content-Disposition")).contains("attachment").contains("cronograna-dados-");
         String body = response.getContentAsString();
 
         assertThat(body).contains("Conta meu", "Despesa meu", "Compra meu", "Dívida meu", "Tarefa meu", "Evento meu", "Item meu")
