@@ -2,10 +2,7 @@ package br.com.lifeflow.auth;
 
 import br.com.lifeflow.auth.dto.ChangePasswordRequest;
 import br.com.lifeflow.auth.dto.LoginRequest;
-import br.com.lifeflow.common.exception.BusinessRuleException;
 import br.com.lifeflow.security.SessionRevoker;
-import java.time.Clock;
-import java.time.Duration;
 import br.com.lifeflow.common.exception.TooManyRequestsException;
 import org.springframework.security.core.AuthenticationException;
 import br.com.lifeflow.auth.dto.RegisterRequest;
@@ -38,15 +35,15 @@ public class AuthController {
     private final UserRepository users;
     private final LoginThrottle throttle;
     private final SessionRevoker sessions;
-    private final LoginAttemptTracker passwordChecks;
+    private final PasswordConfirmation confirmation;
     private final SecurityContextRepository contextRepository = new HttpSessionSecurityContextRepository();
     private final SecurityContextHolderStrategy holderStrategy = SecurityContextHolder.getContextHolderStrategy();
 
     public AuthController(AuthService authService, AuthenticationManager authenticationManager, UserRepository users,
-                          LoginThrottle throttle, SessionRevoker sessions, Clock clock) {
+                          LoginThrottle throttle, SessionRevoker sessions, PasswordConfirmation confirmation) {
         this.throttle = throttle;
         this.sessions = sessions;
-        this.passwordChecks = new LoginAttemptTracker(5, Duration.ofMinutes(15), clock);
+        this.confirmation = confirmation;
         this.authService = authService;
         this.authenticationManager = authenticationManager;
         this.users = users;
@@ -88,19 +85,10 @@ public class AuthController {
     @PostMapping("/password")
     public ResponseEntity<Void> changePassword(@AuthenticationPrincipal AuthUser principal, @Valid @RequestBody ChangePasswordRequest body,
                                                HttpServletRequest request) {
-        // Quem pegar uma sessão aberta não pode adivinhar a senha atual sem limite.
-        String key = principal.getId().toString();
-        long wait = passwordChecks.isLocked(key) ? passwordChecks.retryAfterSeconds(key) : 0;
-        if (wait > 0) {
-            throw new TooManyRequestsException("Muitas tentativas. Aguarde alguns minutos e tente novamente.", wait);
-        }
-        try {
+        confirmation.guard(principal.getId().toString(), "currentPassword", () -> {
             authService.changePassword(principal.getId(), body);
-        } catch (BusinessRuleException e) {
-            if ("currentPassword".equals(e.getField())) passwordChecks.recordFailure(key);
-            throw e;
-        }
-        passwordChecks.recordSuccess(key);
+            return null;
+        });
         sessions.revokeOthers(principal.getUsername(), request.getSession().getId());
         return ResponseEntity.noContent().build();
     }
