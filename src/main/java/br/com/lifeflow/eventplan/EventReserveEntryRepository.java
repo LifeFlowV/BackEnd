@@ -9,5 +9,5 @@ public interface EventReserveEntryRepository extends JpaRepository<EventReserveE
     List<EventReserveEntry> findByUserIdAndEventIdOrderByEntryDateAscCreatedAtAsc(UUID userId, UUID eventId);
     List<EventReserveEntry> findByUserId(UUID userId);
     Optional<EventReserveEntry> findByIdAndUserIdAndEventId(UUID id, UUID userId, UUID eventId);
-    boolean existsByEventId(UUID eventId);
+    List<EventReserveEntry> findByUserIdAndEventId(UUID userId, UUID eventId);
 }
