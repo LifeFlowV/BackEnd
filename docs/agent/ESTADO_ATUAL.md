@@ -37,7 +37,7 @@ Esta documentação não reinicia serviços, não faz deploy, não altera banco 
 ## Custo estimado de eventos — 2026-12-22
 - Base: backend `bb0d10f` (PR #3 mesclado), frontend `dcdb7df`. Linha de base reproduzida: 154 testes aprovados.
 - Depois da entrega: 167 testes/21 suítes aprovados, zero falhas/erros, PostgreSQL 16 local descartável. Inclui isolamento entre usuários e duas requisições simultâneas de despesa (só uma é aceita).
-- Observado por leitura do código: a migração V10 (`monthly_budget`) não habilita RLS, diferente da V6. Encaminhado à frente de segurança; não alterado aqui.
+- A V10 criou `monthly_budget` sem RLS e o Supabase confirma a tabela desprotegida em produção (consulta somente leitura em 2026-12-22). A V11 habilita a RLS; vale a partir da publicação.
 
 ## LF-003 — revalidação e correções em revisão
 - Base main atual: backend `51f4b29`, após merge externo do PR #2; frontend permanece `dcdb7df`. Código funcional e instruções não mudaram desde a baseline.

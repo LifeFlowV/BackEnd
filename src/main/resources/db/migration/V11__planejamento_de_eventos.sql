@@ -33,3 +33,6 @@ CREATE INDEX ix_event_reserve_entry_user_event ON event_reserve_entry (user_id, 
 -- Mesmo bloqueio da V6: sem acesso direto pela Data API; somente o backend acessa.
 ALTER TABLE public.event_cost_item ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.event_reserve_entry ENABLE ROW LEVEL SECURITY;
+
+-- A V10 criou monthly_budget sem esse bloqueio; o ALTER é inofensivo se a tabela já estiver protegida.
+ALTER TABLE public.monthly_budget ENABLE ROW LEVEL SECURITY;
