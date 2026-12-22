@@ -165,6 +165,49 @@ class EventPlanIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void reservaDeContaQueJaEstaNoAPagarEInformadaParaNaoSerDescontadaDuasVezes() throws Exception {
+        MockHttpSession s = newUserSession();
+        String account = account(s);
+        String id = event(s, "Viagem", 10);
+        String hotel = addItem(s, id, "Hospedagem", "300.00", null);
+        String food = addItem(s, id, "Comida", "100.00", null);
+        postAs(s, plan(id) + "/reserves", Map.of("amount", "250.00")).andExpect(status().isCreated());
+        assertMoney(getAs(s, "/api/event-plans"), "$.totalHeldInBills", "0");
+
+        // Vence hoje, então já entra em "a pagar" deste mês: os 250 guardados são para essa mesma conta.
+        postAs(s, plan(id) + "/items/" + hotel + "/expense", Map.of("accountId", account, "paid", false))
+                .andExpect(status().isCreated());
+        ResultActions overview = getAs(s, "/api/event-plans");
+        assertMoney(overview, "$.totalHeld", "250");
+        assertMoney(overview, "$.totalHeldInBills", "250");
+
+        // Uma conta que vence só daqui a dois meses ainda não está em "a pagar": a reserva segue separada.
+        deleteAs(s, plan(id) + "/items/" + hotel).andExpect(status().isOk());
+        postAs(s, plan(id) + "/items/" + food + "/expense",
+                Map.of("accountId", account, "paid", false, "date", TODAY.plusDays(70).toString())).andExpect(status().isCreated());
+        assertMoney(getAs(s, "/api/event-plans"), "$.totalHeldInBills", "0");
+    }
+
+    @Test
+    void reservaDeCompraNumaFaturaEmAbertoTambemEInformada() throws Exception {
+        MockHttpSession s = newUserSession();
+        String account = account(s);
+        String card = idOf(postAs(s, "/api/credit-cards", Map.of("name", "Cartão", "creditLimit", "5000.00", "closingDay", 10,
+                "dueDay", 17, "paymentAccountId", account)).andExpect(status().isCreated()));
+        String id = event(s, "Show", 10);
+        String ticket = addItem(s, id, "Ingresso", "150.00", null);
+        postAs(s, plan(id) + "/reserves", Map.of("amount", "200.00")).andExpect(status().isCreated());
+
+        // Compra de dois meses atrás: a fatura já venceu e conta como atrasada no início.
+        postAs(s, plan(id) + "/items/" + ticket + "/card-purchase", Map.of("cardId", card, "date", TODAY.minusDays(70).toString()))
+                .andExpect(status().isCreated());
+
+        ResultActions overview = getAs(s, "/api/event-plans");
+        assertMoney(overview, "$.totalHeld", "200");
+        assertMoney(overview, "$.totalHeldInBills", "150");
+    }
+
+    @Test
     void excluirAlternativaEscolhidaPassaAEscolhaEExcluirEventoLiberaAReserva() throws Exception {
         MockHttpSession s = newUserSession();
         account(s);

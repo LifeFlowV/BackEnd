@@ -4,6 +4,8 @@ import br.com.lifeflow.account.AccountBalanceService;
 import br.com.lifeflow.account.AccountRepository;
 import br.com.lifeflow.card.CardInstallment;
 import br.com.lifeflow.card.CardInstallmentRepository;
+import br.com.lifeflow.card.CardInvoice;
+import br.com.lifeflow.card.CardInvoiceRepository;
 import br.com.lifeflow.card.CardPurchase;
 import br.com.lifeflow.card.CardPurchaseRepository;
 import br.com.lifeflow.card.CardService;
@@ -34,9 +36,11 @@ import br.com.lifeflow.transaction.dto.TransactionRequest;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -64,13 +68,15 @@ public class EventPlanService {
     private final OccurrenceStateRepository states;
     private final AccountRepository accounts;
     private final AccountBalanceService balances;
+    private final CardInvoiceRepository invoices;
     private final Clock clock;
 
     public EventPlanService(EventRepository events, EventCostItemRepository items, EventReserveEntryRepository reserves,
                             CategoryRepository categories, FinancialTransactionRepository transactions,
                             TransactionService transactionService, CardService cardService, CardPurchaseRepository purchases,
                             CardInstallmentRepository installments, CreditCardRepository cards, RecurrenceService recurrence,
-                            OccurrenceStateRepository states, AccountRepository accounts, AccountBalanceService balances, Clock clock) {
+                            OccurrenceStateRepository states, AccountRepository accounts, AccountBalanceService balances,
+                            CardInvoiceRepository invoices, Clock clock) {
         this.events = events;
         this.items = items;
         this.reserves = reserves;
@@ -85,6 +91,7 @@ public class EventPlanService {
         this.states = states;
         this.accounts = accounts;
         this.balances = balances;
+        this.invoices = invoices;
         this.clock = clock;
     }
 
@@ -147,7 +154,8 @@ public class EventPlanService {
         BigDecimal balance = accounts.findByUserId(userId).stream().filter(a -> !a.isArchived()).map(balances::current)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal held = sum(summaries, PlanSummary::held);
-        return new PlansOverview(balance, held, balance.subtract(held), sum(summaries, PlanSummary::toReserve), summaries);
+        return new PlansOverview(balance, held, heldInBills(summaries, itemsByKey, links, today), balance.subtract(held),
+                sum(summaries, PlanSummary::toReserve), summaries);
     }
 
     @Transactional
@@ -360,6 +368,39 @@ public class EventPlanService {
                     settled ? BigDecimal.ZERO : tx.getAmount());
         }).toList();
         return PlanTotals.of(lines, reserved, target.status() == EventStatus.SCHEDULED, days);
+    }
+
+    /**
+     * Quanto do guardado é para contas que o início já desconta em "a pagar" e "atrasadas": contas a pagar e faturas
+     * que vencem até o fim deste mês, olhando os mesmos 180 dias para trás que a tela.
+     */
+    private BigDecimal heldInBills(List<PlanSummary> summaries, Map<Key, List<EventCostItem>> itemsByKey, Links links, LocalDate today) {
+        LocalDate from = today.minusDays(180);
+        LocalDate to = YearMonth.from(today).atEndOfMonth();
+        Predicate<LocalDate> billed = date -> !date.isBefore(from) && !date.isAfter(to);
+
+        Set<UUID> purchaseIds = links.purchases().keySet();
+        List<CardInstallment> open = purchaseIds.isEmpty() ? List.of()
+                : installments.findByPurchaseIdIn(purchaseIds).stream().filter(p -> p.getPaidDate() == null).toList();
+        Set<UUID> billedInvoices = invoices.findAllById(open.stream().map(CardInstallment::getInvoiceId).collect(Collectors.toSet()))
+                .stream().filter(i -> billed.test(i.getDueDate())).map(CardInvoice::getId).collect(Collectors.toSet());
+        Map<UUID, BigDecimal> billedByPurchase = open.stream().filter(p -> billedInvoices.contains(p.getInvoiceId()))
+                .collect(Collectors.toMap(CardInstallment::getPurchaseId, CardInstallment::getAmount, BigDecimal::add));
+
+        return sum(summaries, plan -> {
+            BigDecimal due = BigDecimal.ZERO;
+            for (EventCostItem item : itemsByKey.getOrDefault(new Key(plan.eventId(), plan.occurrenceDate()), List.of())) {
+                CardLink card = links.purchase(item);
+                FinancialTransaction tx = links.expense(item);
+                if (card != null) {
+                    due = due.add(billedByPurchase.getOrDefault(card.purchaseId(), BigDecimal.ZERO));
+                } else if (tx != null && tx.getStatus() == TransactionStatus.PLANNED
+                        && billed.test(tx.getDueDate() != null ? tx.getDueDate() : tx.getCompetenceDate())) {
+                    due = due.add(tx.getAmount());
+                }
+            }
+            return plan.held().min(due);
+        });
     }
 
     /** Despesas que ainda valem (nem canceladas nem estornadas) e compras no cartão vinculadas aos itens. */
