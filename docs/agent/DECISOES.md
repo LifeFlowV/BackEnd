@@ -98,3 +98,12 @@ Também mudou: com conta a pagar vinculada, o "falta guardar" usa o valor real d
 **Decisão:** cópia em um arquivo JSON e exclusão imediata, com senha e a palavra EXCLUIR; as tabelas são descobertas pela coluna `user_id`.  
 **Consequências e riscos:** não há como recuperar uma conta excluída pelo app; cópias de segurança do provedor do banco seguem o prazo dele. Tabela nova com dados de uma pessoa precisa ter `user_id` (ou ser apagada em cascata).  
 **Status:** proposta no PR, aguarda revisão.
+
+
+## D-012 — Cópia diária do banco pelo GitHub Actions
+**Data:** 2026-12-22  
+**Contexto:** o plano gratuito do Supabase não faz cópia, e a hospedagem do servidor está sendo reavaliada.  
+**Opções:** agendar no servidor (depende do Render, que dorme), no computador de uma pessoa (precisa estar ligado), plano pago do Supabase, ou GitHub Actions.  
+**Decisão:** GitHub Actions no repositório privado, arquivo cifrado com senha que fica com o responsável, teste de restauração a cada execução e retenção de 30 dias. Ver `COPIA_DO_BANCO.md`.  
+**Consequências e riscos:** o endereço do banco com senha passa a existir também nos segredos do GitHub; perder a senha da cópia inutiliza os arquivos; dados de conta excluída permanecem nas cópias por até 30 dias.  
+**Status:** proposta no PR, aguarda revisão.

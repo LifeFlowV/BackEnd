@@ -1,0 +1,71 @@
+name: Cópia do banco
+
+# Todo dia copia o banco de produção, cifra, testa a restauração e guarda por 30 dias.
+# Como configurar e restaurar: docs/agent/COPIA_DO_BANCO.md
+on:
+  schedule:
+    - cron: '23 6 * * *' # 03:23 em Salvador
+  workflow_dispatch:
+  # Em pull requests que mexem na cópia, roda o mesmo caminho com um banco de mentira.
+  pull_request:
+    paths:
+      - '.github/workflows/copia-do-banco.yml'
+      - 'scripts/backup/**'
+      - 'src/main/resources/db/migration/**'
+
+permissions:
+  contents: read
+
+jobs:
+  copiar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Mesma versão principal do banco no Supabase (17); a imagem já traz pg_dump e gpg.
+    container: postgres:17
+    services:
+      verificacao:
+        image: postgres:17
+        env:
+          POSTGRES_USER: copia
+          POSTGRES_PASSWORD: descartavel
+          POSTGRES_DB: verificacao
+        options: >-
+          --health-cmd "pg_isready -U copia" --health-interval 5s --health-retries 10
+      exemplo:
+        image: postgres:17
+        env:
+          POSTGRES_USER: copia
+          POSTGRES_PASSWORD: descartavel
+          POSTGRES_DB: exemplo
+        options: >-
+          --health-cmd "pg_isready -U copia" --health-interval 5s --health-retries 10
+    env:
+      VERIFY_DATABASE_URL: postgresql://copia:descartavel@verificacao:5432/verificacao
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Montar o banco de exemplo (só em pull request)
+        if: github.event_name == 'pull_request'
+        run: |
+          for migracao in $(ls src/main/resources/db/migration/*.sql | sort -V); do
+            psql postgresql://copia:descartavel@exemplo:5432/exemplo -q -v ON_ERROR_STOP=1 -f "$migracao"
+          done
+          psql postgresql://copia:descartavel@exemplo:5432/exemplo -q -v ON_ERROR_STOP=1 \
+            -c "create table flyway_schema_history (installed_rank int primary key, success boolean not null)"
+
+      - name: Copiar, cifrar e testar a restauração
+        shell: bash
+        env:
+          # Em pull request os segredos de produção nem chegam ao passo.
+          BACKUP_DATABASE_URL: ${{ github.event_name == 'pull_request' && 'postgresql://copia:descartavel@exemplo:5432/exemplo' || secrets.BACKUP_DATABASE_URL }}
+          BACKUP_PASSPHRASE: ${{ github.event_name == 'pull_request' && 'senha-apenas-de-teste' || secrets.BACKUP_PASSPHRASE }}
+        run: scripts/backup/copiar.sh
+
+      - name: Guardar a cópia cifrada
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: banco-cifrado
+          path: copias/*.dump.gpg
+          retention-days: 30
+          if-no-files-found: error
