@@ -196,6 +196,9 @@ public class EventPlanService {
         if (purchase != null && purchase.paid().signum() > 0) {
             throw new BusinessRuleException("Este item já teve parcela paga no cartão. Desfaça o vínculo com a compra antes de excluí-lo.");
         }
+        // A conta a pagar nasceu deste item: sem ele, continuaria cobrando em Transações. Fica cancelada, no histórico.
+        // A compra no cartão não é tocada, porque ela já está na fatura.
+        if (expense != null) transactionService.cancel(userId, expense.getId());
         items.delete(item);
         items.flush();
         ensureChoice(itemsOf(target));

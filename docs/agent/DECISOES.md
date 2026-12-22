@@ -40,6 +40,13 @@ Também mudou: com conta a pagar vinculada, o "falta guardar" usa o valor real d
 **Consequências e riscos:** compra parcelada pede a reserva do total ainda não pago, mesmo que as faturas vençam depois do evento. Marcar o evento como realizado libera a reserva. Excluir uma repetição apaga o planejamento daquela data; despesas e compras continuam registradas. Migração V14 (só colunas novas).  
 **Status:** implementada em branch, aguarda revisão de Alisson; sem merge/deploy.
 
+## D-012 — Excluir um custo cancela a conta a pagar dele
+**Data:** 2026-12-22  
+**Contexto:** ao excluir um item com despesa ainda não paga, a conta a pagar continuava prevista em Transações.  
+**Opções:** manter como estava; apagar o lançamento; cancelar o lançamento.  
+**Decisão:** cancelar, para sair das previsões sem apagar o histórico. Despesa paga continua exigindo estorno antes. Compra no cartão não é alterada. Excluir o evento inteiro continua mantendo as despesas, como já avisa a tela.  
+**Status:** implementada em branch, aguarda revisão de Alisson; sem merge/deploy.
+
 ## Modelo para próximas decisões
 ### D-XXX — Título
 - Data:
