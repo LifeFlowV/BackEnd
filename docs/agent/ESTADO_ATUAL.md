@@ -34,6 +34,11 @@ Esta documentação não reinicia serviços, não faz deploy, não altera banco 
 - Pendem E2E por navegador/HTTP e infraestrutura publicada, upgrade de migrações com dados existentes, LF-003 e revisão ampla de segurança/concorrência. Testes verdes não eliminam divergências entre expectativas existentes e regras desejadas.
 - Instância PostgreSQL criada para a avaliação foi encerrada. Nenhum merge/deploy.
 
+## Custo estimado de eventos — 2026-12-22
+- Base: backend `bb0d10f` (PR #3 mesclado), frontend `dcdb7df`. Linha de base reproduzida: 154 testes aprovados.
+- Depois da entrega: 167 testes/21 suítes aprovados, zero falhas/erros, PostgreSQL 16 local descartável. Inclui isolamento entre usuários e duas requisições simultâneas de despesa (só uma é aceita).
+- Observado por leitura do código: a migração V10 (`monthly_budget`) não habilita RLS, diferente da V6. Encaminhado à frente de segurança; não alterado aqui.
+
 ## LF-003 — revalidação e correções em revisão
 - Base main atual: backend `51f4b29`, após merge externo do PR #2; frontend permanece `dcdb7df`. Código funcional e instruções não mudaram desde a baseline.
 - Reproduzidos dois defeitos: parcela zero planejada causa violação de CHECK/409 genérico (não é salva); dias nominais ajustados a meses curtos podem fazer vencimento coincidir com fechamento.

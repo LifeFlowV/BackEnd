@@ -22,6 +22,14 @@ Atualizado em 2026-10-30. Novas decisões: adicionar data, contexto, alternativa
 **Decisão:** usar `LifeFlowV/BackEnd` e `LifeFlowV/FrontEnd` como repositórios da organização; usar cópias pessoais apenas como histórico.  
 **Verificado em 2026-10-30:** conexão Git atual LifeFlowV/FrontEnd e publicação production READY originada de main/dcdb7df, por get_git_deployment_context e get_deployment. Ver [baseline](BASELINE_2026-10-30.md).
 
+## D-007 — Custo estimado e reserva por evento (LF-004/LF-005)
+**Data:** 2026-12-22  
+**Contexto:** Alisson autorizou desenhar e implementar sem revisão prévia do desenho, com as decisões registradas no pull request.  
+**Opções:** reserva como transferência para uma conta separada (exigiria conta e lançamentos a cada reserva) ou reserva virtual; gasto real informado à mão no item ou vindo de uma transação.  
+**Decisão:** reserva virtual, que só reduz o "disponível"; realizado vem de uma despesa criada a partir do item e vinculada a ele; alternativas por grupo, contando apenas a escolhida; planejamento só em eventos sem repetição; evento encerrado libera a reserva.  
+**Consequências e riscos:** compras no cartão não podem ser vinculadas a um item nesta versão; a reserva não impede gastar o dinheiro em outra coisa (o app só mostra o disponível).  
+**Status:** implementada em branch, aguarda revisão de Alisson; sem merge/deploy.
+
 ## Modelo para próximas decisões
 ### D-XXX — Título
 - Data:

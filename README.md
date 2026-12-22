@@ -20,6 +20,16 @@ O serviço inicia em `http://localhost:8080`. As migrações Flyway são aplicad
 
 `GET /api/budgets?month=AAAA-MM` lista os limites do mês autenticado. `PUT /api/budgets` cria ou atualiza o limite para uma categoria de despesas, recebendo `categoryId`, `month` e `limitAmount`. `DELETE /api/budgets/{id}` remove um limite. O cálculo considera despesas liquidadas pela data de liquidação e parcelas de cartão pelo vencimento da fatura; orçamentos em categorias principais também somam suas subcategorias.
 
+## Custo estimado de eventos
+
+`GET /api/event-plans` devolve o saldo consolidado, o total guardado para eventos, o disponível e o resumo de cada evento planejado. O planejamento de um evento fica em `GET /api/events/{id}/plan`, com itens em `/plan/items` (criar, editar, excluir, `/{itemId}/select` para escolher uma alternativa e `/{itemId}/expense` para registrar a despesa) e reservas em `/plan/reserves`.
+
+- Itens com o mesmo `optionGroup` são alternativas; só o escolhido entra na estimativa.
+- A reserva é virtual: não cria lançamento nem muda saldo de conta. Valor positivo guarda, negativo libera.
+- Guardado = reserva menos o que já foi pago. Falta guardar = itens ainda não pagos menos o guardado.
+- Evento realizado, não realizado ou cancelado libera a reserva. Excluir o evento remove o planejamento, mas não as despesas já lançadas.
+- Vale apenas para eventos sem repetição.
+
 ## Regras de parcelas e faturas
 
 Compras no cartão exigem ao menos R$ 0,01 por parcela. Uma combinação de valor e quantidade que gere parcela zerada é recusada com HTTP 422 no campo `installments`, antes de salvar a compra. O rateio distribui centavos extras desde a primeira parcela.
