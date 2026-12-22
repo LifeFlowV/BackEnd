@@ -30,6 +30,13 @@ jobs:
           cache: maven
       - run: mvn -B verify
 
+  # A imagem de produção só é construída no Render; montar aqui evita descobrir um erro na publicação.
+  imagem:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t lifeflow-backend .
+
   # Testes de navegador: o servidor desta branch com o site (repositório FrontEnd, público) num banco descartável.
   e2e:
     runs-on: ubuntu-latest

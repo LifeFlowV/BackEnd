@@ -52,3 +52,9 @@ Esta documentação não reinicia serviços, não faz deploy, não altera banco 
 - 232 testes no backend, zero falhas, PostgreSQL 16 local; passos de "Execução local" do README repetidos em um banco vazio.
 - No navegador, com o backend local: baixar os dados, senha errada, excluir a conta e tentar entrar de novo.
 - Produção não foi acessada nem alterada. APK não foi testado em aparelho.
+
+## Subida do servidor (2026-12-22)
+
+O `Dockerfile` passou a extrair o jar, gravar um arquivo de classes (CDS) num treino sem banco e iniciar com `-XX:TieredStopAtLevel=1`. A variável `DB_INIT_FAIL_TIMEOUT` existe só para esse treino; não defina em produção.
+
+Medido em contêiner local com 512 MB e Postgres na mesma máquina (não é o Render): pronto em 110 s contra 265 s com 0,1 CPU, 8,5 s contra 26 s com 1 CPU e 6 s contra 13 s com 2 CPU. Ainda não medido em produção. Isso não impede o Render gratuito de dormir depois de 15 minutos sem acessos.
