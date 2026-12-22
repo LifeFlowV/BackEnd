@@ -41,4 +41,17 @@ public interface FinancialTransactionRepository extends JpaRepository<FinancialT
     List<FinancialTransaction> findByUserIdAndStatusAndDueDateBetween(UUID userId, TransactionStatus status, LocalDate from, LocalDate to);
 
     List<FinancialTransaction> findByUserIdAndSourceTypeAndSourceRefBetween(UUID userId, SourceType sourceType, LocalDate from, LocalDate to);
+
+    /** Quais destas linhas de extrato já viraram (ou confirmaram) uma transação da conta. */
+    @Query("select t.importRef from FinancialTransaction t where t.userId = :userId and t.accountId = :accountId and t.importRef in :refs")
+    List<String> findImportRefs(@Param("userId") UUID userId, @Param("accountId") UUID accountId, @Param("refs") Collection<String> refs);
+
+    /** Lançamentos da conta no período que podem corresponder a linhas de um extrato (sem cancelados nem estornos). */
+    @Query("select t from FinancialTransaction t where t.userId = :userId and t.accountId = :accountId "
+            + "and t.status <> br.com.lifeflow.transaction.TransactionStatus.CANCELED and t.reversed = false and t.reversalOfId is null "
+            + "and (t.competenceDate between :from and :to or t.settledDate between :from and :to or t.dueDate between :from and :to)")
+    List<FinancialTransaction> findForStatement(@Param("userId") UUID userId, @Param("accountId") UUID accountId,
+                                                @Param("from") LocalDate from, @Param("to") LocalDate to);
+
+    List<FinancialTransaction> findTop2000ByUserIdAndCategoryIdIsNotNullOrderByCompetenceDateDesc(UUID userId);
 }
