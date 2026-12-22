@@ -236,7 +236,7 @@ public class TransactionService {
                     throw new BusinessRuleException("Esta transferência já foi estornada.");
                 }
                 TransactionType counterType = leg.getType() == TransactionType.TRANSFER_OUT ? TransactionType.TRANSFER_IN : TransactionType.TRANSFER_OUT;
-                FinancialTransaction counter = new FinancialTransaction(userId, counterType, "Estorno: " + leg.getDescription(),
+                FinancialTransaction counter = new FinancialTransaction(userId, counterType, reversalDescription(leg),
                         leg.getAmount(), date, leg.getAccountId());
                 counter.transfer(newGroup);
                 counter.reversalOf(leg.getId());
@@ -250,14 +250,36 @@ public class TransactionService {
         }
 
         TransactionType counterType = original.getType() == TransactionType.INCOME ? TransactionType.EXPENSE : TransactionType.INCOME;
-        FinancialTransaction counter = new FinancialTransaction(userId, counterType, "Estorno: " + original.getDescription(),
+        return toResponse(txs.saveAndFlush(counter(original, counterType, date)));
+    }
+
+    /**
+     * Estorno de quem desfaz uma importação de extrato. Vale também para o pagamento de conta recorrente, que a tela não
+     * deixa estornar. A contrapartida leva a data da liquidação original, para o saldo de cada dia ficar como se o
+     * arquivo errado não tivesse entrado.
+     */
+    @Transactional
+    public void reverseImported(FinancialTransaction original) {
+        TransactionType counterType = original.getType() == TransactionType.INCOME ? TransactionType.EXPENSE : TransactionType.INCOME;
+        txs.save(counter(original, counterType, original.getSettledDate()));
+    }
+
+    /** Monta a contrapartida liquidada e marca a original como estornada. */
+    private static FinancialTransaction counter(FinancialTransaction original, TransactionType type, LocalDate date) {
+        FinancialTransaction counter = new FinancialTransaction(original.getUserId(), type, reversalDescription(original),
                 original.getAmount(), date, original.getAccountId());
         counter.setCategoryId(original.getCategoryId());
         counter.setPaymentMethodId(original.getPaymentMethodId());
         counter.reversalOf(original.getId());
         counter.settle(date);
         original.markReversed();
-        return toResponse(txs.saveAndFlush(counter));
+        return counter;
+    }
+
+    /** "Estorno: ..." cortado no tamanho da coluna (descrições de extrato costumam ser longas). */
+    private static String reversalDescription(FinancialTransaction original) {
+        String text = "Estorno: " + original.getDescription();
+        return text.length() > 120 ? text.substring(0, 120).trim() : text;
     }
 
     // ---------- validações ----------

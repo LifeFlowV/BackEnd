@@ -60,11 +60,12 @@ public final class StatementDtos {
     public record ChangedLine(String description, BigDecimal amount, LocalDate date) { }
 
     /**
-     * Uma importação que ainda pode ser desfeita: {@code toRemove} lançamentos criados por ela seriam apagados,
+     * Uma importação que ainda pode ser desfeita: {@code toRemove} lançamentos criados por ela seriam estornados,
      * {@code toReopen} contas voltariam a previstas e {@code changed} foram alterados depois e ficariam como estão.
      */
     public record ImportSummary(UUID id, UUID accountId, String accountName, Instant createdAt, int created, int settled,
                                 int toRemove, int toReopen, List<ChangedLine> changed) { }
 
+    /** {@code removed}: lançamentos criados pela importação e estornados (o nome foi mantido por compatibilidade). */
     public record UndoResult(int removed, int reopened, int kept) { }
 }
