@@ -8,6 +8,7 @@ import br.com.lifeflow.recurrence.OccurrenceState;
 import br.com.lifeflow.recurrence.OccurrenceStateRepository;
 import br.com.lifeflow.recurrence.RecurrenceRule;
 import br.com.lifeflow.recurrence.RecurrenceService;
+import br.com.lifeflow.recurrence.dto.RecurrenceDtos.RecurrenceRequest;
 import br.com.lifeflow.recurrence.dto.RecurrenceDtos.Scope;
 import br.com.lifeflow.tag.Tag;
 import br.com.lifeflow.tag.TagRepository;
@@ -16,6 +17,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.*;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -137,6 +139,7 @@ public class TaskService {
         RecurrenceRule rule = recurrence.require(userId, task.getRecurrenceRuleId());
         Scope sc = scope == null ? Scope.ALL : scope;
         if (sc != Scope.ALL) assertOccurrence(rule, occurrence);
+        if (sc == Scope.THIS_AND_FOLLOWING && recurrence.isFirst(rule, occurrence)) sc = Scope.ALL;
         switch (sc) {
             case ALL -> {
                 LocalDate newStart = req.date() != null ? req.date() : rule.getStartDate();
@@ -156,6 +159,11 @@ public class TaskService {
                 recurrence.skip(rule, occurrence);
                 Task single = new Task(userId, null);
                 fields(userId, single, withDate(req, req.date() != null ? req.date() : occurrence));
+                Optional<OccurrenceState> marked = states.findByItemTypeAndItemIdAndOccurrenceDate(TYPE, id, occurrence);
+                if (req.status() != null) single.changeStatus(req.status(), Instant.now(clock));
+                else marked.ifPresent(state -> single.changeStatus(TaskStatus.valueOf(state.getStatus()),
+                        state.getCompletedAt() != null ? state.getCompletedAt() : Instant.now(clock)));
+                marked.ifPresent(states::delete);
                 tasks.saveAndFlush(single);
                 return get(userId, single.getId());
             }
@@ -163,11 +171,13 @@ public class TaskService {
                 LocalDate newStart = req.date() != null ? req.date() : occurrence;
                 RecurrenceRule next = recurrence.copy(userId, rule, newStart);
                 if (req.recurrence() != null) recurrence.apply(next, req.recurrence(), newStart);
+                UnaryOperator<LocalDate> moved = recurrence.shift(rule, occurrence, newStart);
                 recurrence.endBefore(rule, occurrence);
                 Task following = new Task(userId, null);
                 fields(userId, following, withDate(req, newStart));
                 following.setRecurrenceRuleId(next.getId());
                 tasks.saveAndFlush(following);
+                recurrence.moveMarks(TYPE, id, following.getId(), rule, next, date -> !date.isBefore(occurrence), moved);
                 return get(userId, following.getId());
             }
         }
@@ -177,8 +187,22 @@ public class TaskService {
     @Transactional
     public TaskResponse reschedule(UUID userId, UUID id, SchedulePatch patch, Scope scope, LocalDate occurrence) {
         Task t = find(userId, id);
-        TaskRequest req = new TaskRequest(t.getTitle(), t.getDescription(), patch.date(), patch.startTime(), patch.endTime(), t.getPriority(),
-                null, t.getCategoryId(), t.getNotes(), new HashSet<>(t.getTagIds()), t.getParentTaskId(), null);
+        LocalDate date = patch.date();
+        RecurrenceRequest moved = null;
+        if (t.getRecurrenceRuleId() != null && scope != Scope.THIS && occurrence != null && date != null) {
+            RecurrenceRule rule = recurrence.require(userId, t.getRecurrenceRuleId());
+            assertOccurrence(rule, occurrence);
+            if (!date.equals(occurrence)) moved = recurrence.shifted(rule, occurrence, date);
+            // Na série inteira quem anda é o início: levá-lo até a data arrastada apagaria as datas anteriores.
+            if (scope != Scope.THIS_AND_FOLLOWING || recurrence.isFirst(rule, occurrence)) {
+                LocalDate start = recurrence.shiftedStart(rule, occurrence, date);
+                if (moved != null) recurrence.moveMarks(TYPE, id, id, rule, rule, any -> true, recurrence.shift(rule, occurrence, date));
+                date = start;
+                scope = Scope.ALL;
+            }
+        }
+        TaskRequest req = new TaskRequest(t.getTitle(), t.getDescription(), date, patch.startTime(), patch.endTime(), t.getPriority(),
+                null, t.getCategoryId(), t.getNotes(), new HashSet<>(t.getTagIds()), t.getParentTaskId(), moved);
         return update(userId, id, req, scope, occurrence);
     }
 
@@ -196,7 +220,7 @@ public class TaskService {
             case THIS -> { assertOccurrence(rule, occurrence); recurrence.skip(rule, occurrence); }
             case THIS_AND_FOLLOWING -> {
                 assertOccurrence(rule, occurrence);
-                if (!occurrence.isAfter(rule.getStartDate())) hardDelete(userId, task); else recurrence.endBefore(rule, occurrence);
+                if (recurrence.isFirst(rule, occurrence)) hardDelete(userId, task); else recurrence.endBefore(rule, occurrence);
             }
             default -> {
                 // "Toda a série": o que já aconteceu fica no histórico; só o futuro deixa de existir.
@@ -318,13 +342,21 @@ public class TaskService {
         LocalDate today = LocalDate.now(clock);
         boolean overdue = t.getRecurrenceRuleId() == null && t.getTaskDate() != null && t.getTaskDate().isBefore(today)
                 && (t.getStatus() == TaskStatus.PENDING || t.getStatus() == TaskStatus.IN_PROGRESS);
-        var rule = t.getRecurrenceRuleId() == null ? null : recurrence.require(t.getUserId(), t.getRecurrenceRuleId());
-        LocalDate next = rule == null ? null : recurrence.expand(rule, today, today.plusYears(1)).stream().findFirst().orElse(null);
+        RecurrenceRule rule = t.getRecurrenceRuleId() == null ? null : recurrence.require(t.getUserId(), t.getRecurrenceRuleId());
+        LocalDate next = rule == null ? null : nextOpen(t, rule, today);
         List<TaskResponse> children = subs.stream().map(s -> toResponse(s, List.of())).toList();
         int done = (int) subs.stream().filter(s -> s.getStatus() == TaskStatus.DONE).count();
         return new TaskResponse(t.getId(), t.getParentTaskId(), t.getTitle(), t.getDescription(), t.getTaskDate(), t.getStartTime(), t.getEndTime(),
                 t.getPriority(), t.getStatus(), t.getCategoryId(), t.getNotes(), t.getCompletedAt(), Set.copyOf(t.getTagIds()),
                 rule == null ? null : recurrence.toResponse(rule), overdue, next, children, subs.size(), done);
+    }
+
+    /** A próxima data que ainda não foi concluída nem cancelada: é a que o botão de concluir da lista marca. */
+    private LocalDate nextOpen(Task t, RecurrenceRule rule, LocalDate today) {
+        Set<LocalDate> closed = states.findByItemTypeAndItemId(TYPE, t.getId()).stream()
+                .filter(s -> TaskStatus.DONE.name().equals(s.getStatus()) || TaskStatus.CANCELED.name().equals(s.getStatus()))
+                .map(OccurrenceState::getOccurrenceDate).collect(Collectors.toSet());
+        return recurrence.expand(rule, today, today.plusYears(1)).stream().filter(d -> !closed.contains(d)).findFirst().orElse(null);
     }
 
     private static String blank(String v) {

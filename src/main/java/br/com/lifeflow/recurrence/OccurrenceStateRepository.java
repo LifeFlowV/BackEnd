@@ -12,5 +12,6 @@ public interface OccurrenceStateRepository extends JpaRepository<OccurrenceState
     List<OccurrenceState> findByUserIdAndItemTypeAndOccurrenceDateBetween(UUID userId, String itemType, LocalDate from, LocalDate to);
     List<OccurrenceState> findByUserIdAndItemTypeAndStatusAndCompletedAtBetween(UUID userId, String itemType, String status, Instant from, Instant to);
     List<OccurrenceState> findByUserId(UUID userId);
+    List<OccurrenceState> findByItemTypeAndItemId(String itemType, UUID itemId);
     void deleteByItemTypeAndItemId(String itemType, UUID itemId);
 }

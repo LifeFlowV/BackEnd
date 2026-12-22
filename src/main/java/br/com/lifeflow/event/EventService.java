@@ -11,6 +11,7 @@ import br.com.lifeflow.recurrence.OccurrenceState;
 import br.com.lifeflow.recurrence.OccurrenceStateRepository;
 import br.com.lifeflow.recurrence.RecurrenceRule;
 import br.com.lifeflow.recurrence.RecurrenceService;
+import br.com.lifeflow.recurrence.dto.RecurrenceDtos.RecurrenceRequest;
 import br.com.lifeflow.recurrence.dto.RecurrenceDtos.Scope;
 import br.com.lifeflow.tag.Tag;
 import br.com.lifeflow.tag.TagRepository;
@@ -18,6 +19,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.*;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -104,6 +106,7 @@ public class EventService {
         RecurrenceRule rule = recurrence.require(userId, e.getRecurrenceRuleId());
         Scope sc = scope == null ? Scope.ALL : scope;
         if (sc != Scope.ALL) assertOccurrence(rule, occurrence);
+        if (sc == Scope.THIS_AND_FOLLOWING && recurrence.isFirst(rule, occurrence)) sc = Scope.ALL;
         switch (sc) {
             case ALL -> {
                 fields(userId, e, req);
@@ -122,6 +125,10 @@ public class EventService {
                 recurrence.skip(rule, occurrence);
                 Event single = new Event(userId);
                 fields(userId, single, noRecurrence(req));
+                states.findByItemTypeAndItemIdAndOccurrenceDate(TYPE, id, occurrence).ifPresent(state -> {
+                    single.setStatus(EventStatus.valueOf(state.getStatus()));
+                    states.delete(state);
+                });
                 events.saveAndFlush(single);
                 plans.detached(userId, id, occurrence, single.getId());
                 return toResponse(single, single.getEventDate());
@@ -129,11 +136,13 @@ public class EventService {
             default -> {
                 RecurrenceRule next = recurrence.copy(userId, rule, req.date());
                 if (req.recurrence() != null) recurrence.apply(next, req.recurrence(), req.date());
+                UnaryOperator<LocalDate> moved = recurrence.shift(rule, occurrence, req.date());
                 recurrence.endBefore(rule, occurrence);
                 Event following = new Event(userId);
                 fields(userId, following, noRecurrence(req));
                 following.setRecurrenceRuleId(next.getId());
                 events.saveAndFlush(following);
+                recurrence.moveMarks(TYPE, id, following.getId(), rule, next, date -> !date.isBefore(occurrence), moved);
                 plans.split(userId, id, occurrence, following.getId(), next);
                 return toResponse(following, following.getEventDate());
             }
@@ -146,10 +155,23 @@ public class EventService {
         Event e = find(userId, id);
         boolean allDay = patch.allDay() != null ? patch.allDay() : e.isAllDay();
         LocalDate date = patch.date() != null ? patch.date() : (occurrence != null ? occurrence : e.getEventDate());
+        RecurrenceRequest moved = null;
+        if (e.getRecurrenceRuleId() != null && scope != Scope.THIS && occurrence != null) {
+            RecurrenceRule rule = recurrence.require(userId, e.getRecurrenceRuleId());
+            assertOccurrence(rule, occurrence);
+            if (!date.equals(occurrence)) moved = recurrence.shifted(rule, occurrence, date);
+            // Na série inteira quem anda é o início: levá-lo até a data arrastada apagaria as datas anteriores.
+            if (scope != Scope.THIS_AND_FOLLOWING || recurrence.isFirst(rule, occurrence)) {
+                LocalDate start = recurrence.shiftedStart(rule, occurrence, date);
+                if (moved != null) recurrence.moveMarks(TYPE, id, id, rule, rule, any -> true, recurrence.shift(rule, occurrence, date));
+                date = start;
+                scope = Scope.ALL;
+            }
+        }
         EventRequest req = new EventRequest(e.getTitle(), e.getDescription(), date,
                 allDay ? null : (patch.startTime() != null ? patch.startTime() : e.getStartTime()),
                 allDay ? null : (patch.endTime() != null ? patch.endTime() : e.getEndTime()),
-                allDay, e.getLocation(), e.getCategoryId(), e.getNotes(), new HashSet<>(e.getTagIds()), null);
+                allDay, e.getLocation(), e.getCategoryId(), e.getNotes(), new HashSet<>(e.getTagIds()), moved);
         return update(userId, id, req, scope, occurrence);
     }
 
@@ -167,7 +189,7 @@ public class EventService {
             case THIS -> { assertOccurrence(rule, occurrence); recurrence.skip(rule, occurrence); plans.removed(userId, id, occurrence); }
             case THIS_AND_FOLLOWING -> {
                 assertOccurrence(rule, occurrence);
-                if (!occurrence.isAfter(rule.getStartDate())) hardDelete(userId, e);
+                if (recurrence.isFirst(rule, occurrence)) hardDelete(userId, e);
                 else { recurrence.endBefore(rule, occurrence); plans.removedFrom(userId, id, occurrence); }
             }
             default -> {
