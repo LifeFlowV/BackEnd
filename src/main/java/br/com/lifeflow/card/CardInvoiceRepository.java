@@ -23,6 +23,10 @@ public interface CardInvoiceRepository extends JpaRepository<CardInvoice, UUID> 
     @Query("select i from CardInvoice i where i.id = :id and i.userId = :userId")
     Optional<CardInvoice> findForUpdate(@Param("id") UUID id, @Param("userId") UUID userId);
 
+    /** Só o cartão da fatura, sem carregar a fatura antes do bloqueio. */
+    @Query("select i.cardId from CardInvoice i where i.id = :id and i.userId = :userId")
+    Optional<UUID> findCardId(@Param("id") UUID id, @Param("userId") UUID userId);
+
     @Query("select i from CardInvoice i where i.id in :ids")
     List<CardInvoice> findAllByIdIn(@Param("ids") Collection<UUID> ids);
 }

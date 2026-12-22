@@ -83,3 +83,11 @@ Também mudou: com conta a pagar vinculada, o "falta guardar" usa o valor real d
 **Desfazer importação (V20):** exceção à regra de que liquidado só sai por estorno, porque é a correção de um arquivo ou conta errados. Apaga só o que aquela importação criou, devolve a prevista o que ela deu como pago e mantém o que foi alterado, estornado ou cancelado depois. Está em commit separado: se Alisson preferir manter a regra, basta retirá-lo.  
 **Consequências e riscos:** o reconhecimento de duplicados por valor e data é uma sugestão e pode errar, por isso a pessoa confere. Os formatos de CSV foram testados com exemplos escritos para isso, não com extratos reais. Extrato de cartão de crédito em OFX é recusado.  
 **Status:** proposta no PR, aguarda revisão de Alisson.
+
+## D-011 — Cópia dos dados e exclusão da conta
+**Data:** 2026-12-22  
+**Contexto:** pendência registrada em CONTA_SEGURANCA_2026-12-22.md (direitos previstos na LGPD).  
+**Opções:** exclusão imediata, ou desativar e apagar depois de um prazo (exigiria tarefa agendada, que o servidor gratuito não garante).  
+**Decisão:** cópia em um arquivo JSON e exclusão imediata, com senha e a palavra EXCLUIR; as tabelas são descobertas pela coluna `user_id`.  
+**Consequências e riscos:** não há como recuperar uma conta excluída pelo app; cópias de segurança do provedor do banco seguem o prazo dele. Tabela nova com dados de uma pessoa precisa ter `user_id` (ou ser apagada em cascata).  
+**Status:** proposta no PR, aguarda revisão.

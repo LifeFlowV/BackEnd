@@ -24,7 +24,7 @@ Recuperação de senha e revisão de login e proteção dos dados. Sem merge nem
 | Consultas e gravações filtradas pelo usuário da sessão | — | Revisadas; nada encontrado |
 | Cadastro informa quando o e-mail já existe | Baixa | Mantido (exigiria confirmação por e-mail) |
 | Cadastro sem limite de tentativas e sem confirmação de e-mail | Baixa | Pendente |
-| Não há como excluir a conta nem baixar todos os dados (LGPD) | Produto | Pendente |
+| Não há como excluir a conta nem baixar todos os dados (LGPD) | Produto | Corrigido em 2026-12-22 (D-011), em PR |
 
 O alerta do Supabase sobre RLS desligada em `flyway_schema_history` continua: ligar RLS nela **dentro de uma migração trava a subida** (testado). Se quiser silenciar o alerta, rode uma vez no editor SQL: `ALTER TABLE public.flyway_schema_history ENABLE ROW LEVEL SECURITY;`
 

@@ -46,3 +46,9 @@ Esta documentação não reinicia serviços, não faz deploy, não altera banco 
 - Antes: 12 casos novos, 7 falhas esperadas de reprodução. Depois: 29 testes focados e suíte completa de 154 testes/19 suítes aprovados, zero falhas/erros/ignorados, em PostgreSQL local isolado. Pagamentos parciais, quitação, saldo, limite e isolamento cobertos nos cenários descritos.
 - Evidências e limites: [LF003_2026-10-30.md](LF003_2026-10-30.md). Código ainda sujeito à revisão do PR; não foi aplicado em produção.
 - Pendências: LF-010 (explicação da distribuição de centavos no frontend), E2E local por navegador, avaliação separada de datas históricas se necessária e revisão ampla de concorrência/segurança. Não inferir saúde atual dos serviços publicados desta suíte.
+
+## Backlog: segurança, dados da pessoa e execução local — 2026-12-22
+- Base: `claude/versao-de-teste` (inclui V14, V15 e V20). Sem migração nova.
+- 232 testes no backend, zero falhas, PostgreSQL 16 local; passos de "Execução local" do README repetidos em um banco vazio.
+- No navegador, com o backend local: baixar os dados, senha errada, excluir a conta e tentar entrar de novo.
+- Produção não foi acessada nem alterada. APK não foi testado em aparelho.

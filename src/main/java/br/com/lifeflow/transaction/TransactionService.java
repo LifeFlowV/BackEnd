@@ -227,6 +227,7 @@ public class TransactionService {
         }
 
         if (original.getTransferGroupId() != null) {
+            txs.lockTransferGroup(userId, original.getTransferGroupId());
             List<FinancialTransaction> legs = txs.findByUserIdAndTransferGroupId(userId, original.getTransferGroupId());
             UUID newGroup = UUID.randomUUID();
             FinancialTransaction answer = null;

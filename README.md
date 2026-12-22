@@ -4,17 +4,34 @@ API REST do LifeFlow, desenvolvida com Java 21, Spring Boot, Spring Data JPA, Fl
 
 ## Execução local
 
-Requisitos: Java 21, Maven 3.9+ e PostgreSQL 15+.
+Requisitos: Java 21, Maven 3.9+, PostgreSQL 15+ e, para o site, Node.js 20+.
 
-1. Crie um banco PostgreSQL para o LifeFlow.
-2. Configure `DB_URL`, `DB_USER`, `DB_PASSWORD` e opcionalmente `APP_ZONE` no ambiente.
-3. Execute:
+1. Crie o banco (uma vez): `psql -U postgres -f database/setup-local.sql`.
+2. Carregue as variáveis de `.env.example` (copie para `.env` e ajuste se precisar):
 
 ```bash
+cp .env.example .env
+set -a; . ./.env; set +a      # Linux/macOS; no Windows, defina as variáveis no terminal ou na IDE
 mvn spring-boot:run
 ```
 
-O serviço inicia em `http://localhost:8080`. As migrações Flyway são aplicadas na inicialização e as rotas da API começam em `/api`.
+O serviço sobe em `http://localhost:8080`; as migrações Flyway são aplicadas na subida e a API fica em `/api`.
+
+3. Site, no repositório `FrontEnd`: `npm install` e `npm run dev`. Abra `http://localhost:5173`; o Vite encaminha `/api`
+   para a porta 8080.
+
+Sem instalar Java nem PostgreSQL, use o Docker: `docker compose -f docker-compose.teste.yml up --build`, com os dois
+repositórios lado a lado.
+
+| Variável | Padrão | Para que serve |
+|---|---|---|
+| `DB_URL`, `DB_USER`, `DB_PASSWORD` | ver `application.yml` | conexão com o PostgreSQL |
+| `APP_ZONE` | `America/Sao_Paulo` | fuso usado para "hoje" |
+| `MAIL_PROVIDER` | `none` | `log` em desenvolvimento, `brevo` em produção |
+| `APP_BASE_URL` | vazio | endereço do site nos links enviados por e-mail |
+| `MAIL_FROM`, `BREVO_API_KEY` | vazios | só com `brevo` |
+| `SESSION_COOKIE_SECURE` | `false` | `true` quando houver HTTPS |
+| `TEST_DB_URL`, `TEST_DB_USER`, `TEST_DB_PASSWORD` | banco `lifeflow_test` | banco usado por `mvn test` |
 
 ## Orçamentos mensais
 
@@ -30,6 +47,12 @@ O serviço inicia em `http://localhost:8080`. As migrações Flyway são aplicad
 - Evento realizado, não realizado ou cancelado libera a reserva. Excluir o evento remove o planejamento, mas não as despesas já lançadas.
 - Em eventos que se repetem, cada data tem o próprio planejamento: todas as rotas de `/plan` recebem `?occurrence=AAAA-MM-DD`. `POST /plan/copy` repete os custos de outra data. Mudar a série leva junto o planejamento das datas em aberto.
 - `POST /plan/items/{itemId}/card-purchase` lança a compra no cartão (`cardId`, `amount`, `installments`, `date`) ou vincula uma já lançada (`purchaseId`); `DELETE` desfaz só o vínculo. A compra conta como a pagar até a fatura ser quitada.
+
+## Seus dados
+
+`GET /api/user-data/export` devolve um arquivo JSON com tudo o que a pessoa registrou (sem a senha).
+`POST /api/user-data/delete` (`password`) exclui a conta e todos os registros dela; não tem volta. As duas rotas
+descobrem as tabelas pela coluna `user_id`: uma tabela nova com essa coluna entra sozinha.
 
 ## Lembretes
 
