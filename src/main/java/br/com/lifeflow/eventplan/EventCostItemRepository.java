@@ -9,5 +9,5 @@ public interface EventCostItemRepository extends JpaRepository<EventCostItem, UU
     List<EventCostItem> findByUserIdAndEventIdOrderByCreatedAtAsc(UUID userId, UUID eventId);
     List<EventCostItem> findByUserIdOrderByCreatedAtAsc(UUID userId);
     Optional<EventCostItem> findByIdAndUserIdAndEventId(UUID id, UUID userId, UUID eventId);
-    boolean existsByEventId(UUID eventId);
+    boolean existsByCardPurchaseId(UUID cardPurchaseId);
 }

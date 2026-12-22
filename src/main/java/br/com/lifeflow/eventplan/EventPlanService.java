@@ -2,6 +2,14 @@ package br.com.lifeflow.eventplan;
 
 import br.com.lifeflow.account.AccountBalanceService;
 import br.com.lifeflow.account.AccountRepository;
+import br.com.lifeflow.card.CardInstallment;
+import br.com.lifeflow.card.CardInstallmentRepository;
+import br.com.lifeflow.card.CardPurchase;
+import br.com.lifeflow.card.CardPurchaseRepository;
+import br.com.lifeflow.card.CardService;
+import br.com.lifeflow.card.CreditCard;
+import br.com.lifeflow.card.CreditCardRepository;
+import br.com.lifeflow.card.dto.CardDtos.PurchaseRequest;
 import br.com.lifeflow.category.Category;
 import br.com.lifeflow.category.CategoryRepository;
 import br.com.lifeflow.category.CategoryType;
@@ -13,6 +21,10 @@ import br.com.lifeflow.event.EventRepository;
 import br.com.lifeflow.event.EventStatus;
 import br.com.lifeflow.eventplan.domain.PlanTotals;
 import br.com.lifeflow.eventplan.dto.EventPlanDtos.*;
+import br.com.lifeflow.recurrence.OccurrenceState;
+import br.com.lifeflow.recurrence.OccurrenceStateRepository;
+import br.com.lifeflow.recurrence.RecurrenceRule;
+import br.com.lifeflow.recurrence.RecurrenceService;
 import br.com.lifeflow.transaction.FinancialTransaction;
 import br.com.lifeflow.transaction.FinancialTransactionRepository;
 import br.com.lifeflow.transaction.TransactionService;
@@ -31,8 +43,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Custo estimado e reserva por evento (LF-004). A reserva é virtual: não cria lançamento nem altera saldo de conta.
- * O vínculo com o dinheiro real acontece quando um item vira despesa. Alterações travam a linha do evento, para que
- * cliques simultâneos não registrem a mesma despesa duas vezes nem deixem a reserva negativa.
+ * O vínculo com o dinheiro real acontece quando um item vira despesa ou compra no cartão. Em eventos que se repetem,
+ * cada data tem o próprio planejamento. Alterações travam a linha do evento, para que cliques simultâneos não registrem
+ * a mesma despesa duas vezes nem deixem a reserva negativa.
  */
 @Service
 public class EventPlanService {
@@ -43,50 +56,87 @@ public class EventPlanService {
     private final CategoryRepository categories;
     private final FinancialTransactionRepository transactions;
     private final TransactionService transactionService;
+    private final CardService cardService;
+    private final CardPurchaseRepository purchases;
+    private final CardInstallmentRepository installments;
+    private final CreditCardRepository cards;
+    private final RecurrenceService recurrence;
+    private final OccurrenceStateRepository states;
     private final AccountRepository accounts;
     private final AccountBalanceService balances;
     private final Clock clock;
 
     public EventPlanService(EventRepository events, EventCostItemRepository items, EventReserveEntryRepository reserves,
                             CategoryRepository categories, FinancialTransactionRepository transactions,
-                            TransactionService transactionService, AccountRepository accounts, AccountBalanceService balances,
-                            Clock clock) {
+                            TransactionService transactionService, CardService cardService, CardPurchaseRepository purchases,
+                            CardInstallmentRepository installments, CreditCardRepository cards, RecurrenceService recurrence,
+                            OccurrenceStateRepository states, AccountRepository accounts, AccountBalanceService balances, Clock clock) {
         this.events = events;
         this.items = items;
         this.reserves = reserves;
         this.categories = categories;
         this.transactions = transactions;
         this.transactionService = transactionService;
+        this.cardService = cardService;
+        this.purchases = purchases;
+        this.installments = installments;
+        this.cards = cards;
+        this.recurrence = recurrence;
+        this.states = states;
         this.accounts = accounts;
         this.balances = balances;
         this.clock = clock;
     }
 
+    /** O que está sendo planejado: um evento, ou uma data de um evento que se repete ({@code occurrence} preenchida). */
+    private record Target(Event event, LocalDate occurrence, LocalDate date, EventStatus status, boolean offSeries) {
+        UUID userId() { return event.getUserId(); }
+        UUID eventId() { return event.getId(); }
+    }
+
+    private record Key(UUID eventId, LocalDate occurrence) { }
+
+    private record CardLink(UUID purchaseId, String cardName, int installments, BigDecimal total, BigDecimal paid) { }
+
+    private record Links(Map<UUID, FinancialTransaction> expenses, Map<UUID, CardLink> purchases) {
+        FinancialTransaction expense(EventCostItem i) {
+            return i.getTransactionId() == null ? null : expenses.get(i.getTransactionId());
+        }
+
+        CardLink purchase(EventCostItem i) {
+            return i.getCardPurchaseId() == null ? null : purchases.get(i.getCardPurchaseId());
+        }
+    }
+
     @Transactional(readOnly = true)
-    public PlanResponse get(UUID userId, UUID eventId) {
+    public PlanResponse get(UUID userId, UUID eventId, LocalDate occurrence) {
         Event event = events.findByIdAndUserId(eventId, userId).orElseThrow(EventPlanService::eventNotFound);
-        return response(event);
+        return response(target(event, occurrence));
     }
 
     @Transactional(readOnly = true)
     public PlansOverview overview(UUID userId) {
-        Map<UUID, List<EventCostItem>> itemsByEvent = items.findByUserIdOrderByCreatedAtAsc(userId).stream()
-                .collect(Collectors.groupingBy(EventCostItem::getEventId));
-        Map<UUID, BigDecimal> reservedByEvent = reserves.findByUserId(userId).stream()
-                .collect(Collectors.toMap(EventReserveEntry::getEventId, EventReserveEntry::getAmount, BigDecimal::add));
-        Set<UUID> eventIds = new HashSet<>(itemsByEvent.keySet());
-        eventIds.addAll(reservedByEvent.keySet());
-        Map<UUID, FinancialTransaction> linked = linked(userId, itemsByEvent.values().stream().flatMap(List::stream).toList());
+        List<EventCostItem> allItems = items.findByUserIdOrderByCreatedAtAsc(userId);
+        Map<Key, List<EventCostItem>> itemsByKey = allItems.stream()
+                .collect(Collectors.groupingBy(i -> new Key(i.getEventId(), i.getOccurrenceDate())));
+        Map<Key, BigDecimal> reservedByKey = reserves.findByUserId(userId).stream().collect(Collectors.toMap(
+                r -> new Key(r.getEventId(), r.getOccurrenceDate()), EventReserveEntry::getAmount, BigDecimal::add));
+        Set<Key> keys = new HashSet<>(itemsByKey.keySet());
+        keys.addAll(reservedByKey.keySet());
+        Links links = links(userId, allItems);
 
+        Map<UUID, Event> byId = events.findAllById(keys.stream().map(Key::eventId).collect(Collectors.toSet())).stream()
+                .filter(e -> e.getUserId().equals(userId)).collect(Collectors.toMap(Event::getId, Function.identity()));
         LocalDate today = LocalDate.now(clock);
-        List<PlanSummary> summaries = events.findAllById(eventIds).stream()
-                .filter(e -> e.getUserId().equals(userId))
-                .map(e -> {
-                    long days = ChronoUnit.DAYS.between(today, e.getEventDate());
-                    PlanTotals t = totals(e, itemsByEvent.getOrDefault(e.getId(), List.of()), linked,
-                            reservedByEvent.getOrDefault(e.getId(), BigDecimal.ZERO), days);
-                    return new PlanSummary(e.getId(), e.getTitle(), e.getEventDate(), e.getStatus(), days, t.estimated(), t.paid(),
-                            t.reserved(), t.held(), t.toReserve(), t.perWeek());
+        List<PlanSummary> summaries = keys.stream()
+                .filter(k -> byId.containsKey(k.eventId()))
+                .map(k -> {
+                    Target target = existing(byId.get(k.eventId()), k.occurrence());
+                    long days = ChronoUnit.DAYS.between(today, target.date());
+                    PlanTotals t = totals(target, itemsByKey.getOrDefault(k, List.of()), links,
+                            reservedByKey.getOrDefault(k, BigDecimal.ZERO), days);
+                    return new PlanSummary(target.eventId(), target.occurrence(), target.offSeries(), target.event().getTitle(),
+                            target.date(), target.status(), days, t.estimated(), t.paid(), t.reserved(), t.held(), t.toReserve(), t.perWeek());
                 })
                 // Primeiro os abertos, do mais próximo para o mais distante; depois os encerrados, do mais recente para o antigo.
                 .sorted(Comparator.<PlanSummary, Boolean>comparing(s -> s.status() != EventStatus.SCHEDULED)
@@ -101,26 +151,27 @@ public class EventPlanService {
     }
 
     @Transactional
-    public PlanResponse addItem(UUID userId, UUID eventId, CostItemRequest req) {
-        Event event = lock(userId, eventId);
-        List<EventCostItem> current = items.findByUserIdAndEventIdOrderByCreatedAtAsc(userId, eventId);
+    public PlanResponse addItem(UUID userId, UUID eventId, LocalDate occurrence, CostItemRequest req) {
+        Target target = lock(userId, eventId, occurrence);
+        assertInSeries(target);
+        List<EventCostItem> current = itemsOf(target);
         String group = group(req.optionGroup(), current, null);
-        EventCostItem item = new EventCostItem(userId, eventId);
+        EventCostItem item = new EventCostItem(userId, eventId, target.occurrence());
         item.fill(req.description().trim(), validCategory(userId, req.categoryId()), MoneyRules.round(req.amount()), group);
         item.setSelected(group == null || current.stream().noneMatch(i -> group.equals(i.getOptionGroup())));
         items.saveAndFlush(item);
-        return response(event);
+        return response(target);
     }
 
     @Transactional
-    public PlanResponse updateItem(UUID userId, UUID eventId, UUID itemId, CostItemRequest req) {
-        Event event = lock(userId, eventId);
-        EventCostItem item = item(userId, eventId, itemId);
-        List<EventCostItem> current = items.findByUserIdAndEventIdOrderByCreatedAtAsc(userId, eventId);
+    public PlanResponse updateItem(UUID userId, UUID eventId, LocalDate occurrence, UUID itemId, CostItemRequest req) {
+        Target target = lock(userId, eventId, occurrence);
+        EventCostItem item = item(target, itemId);
+        List<EventCostItem> current = itemsOf(target);
         String oldGroup = item.getOptionGroup();
         String group = group(req.optionGroup(), current, itemId);
         if (!Objects.equals(oldGroup, group)) {
-            if (activeExpense(userId, item) != null) {
+            if (isLinked(userId, item)) {
                 throw new BusinessRuleException("Este item já tem uma despesa registrada e não pode mudar de grupo.", "optionGroup");
             }
             item.setSelected(group == null || current.stream().noneMatch(i -> !i.getId().equals(itemId) && group.equals(i.getOptionGroup())));
@@ -130,126 +181,200 @@ public class EventPlanService {
         item.fill(req.description().trim(), categoryId, MoneyRules.round(req.amount()), group);
         ensureChoice(current);
         items.flush();
-        return response(event);
+        return response(target);
     }
 
     @Transactional
-    public PlanResponse deleteItem(UUID userId, UUID eventId, UUID itemId) {
-        Event event = lock(userId, eventId);
-        EventCostItem item = item(userId, eventId, itemId);
+    public PlanResponse deleteItem(UUID userId, UUID eventId, LocalDate occurrence, UUID itemId) {
+        Target target = lock(userId, eventId, occurrence);
+        EventCostItem item = item(target, itemId);
         FinancialTransaction expense = activeExpense(userId, item);
         if (expense != null && expense.getStatus() == TransactionStatus.SETTLED) {
             throw new BusinessRuleException("Este item já foi pago. Estorne a despesa em Transações antes de excluí-lo.");
         }
+        CardLink purchase = links(userId, List.of(item)).purchase(item);
+        if (purchase != null && purchase.paid().signum() > 0) {
+            throw new BusinessRuleException("Este item já teve parcela paga no cartão. Desfaça o vínculo com a compra antes de excluí-lo.");
+        }
         items.delete(item);
         items.flush();
-        ensureChoice(items.findByUserIdAndEventIdOrderByCreatedAtAsc(userId, eventId));
+        ensureChoice(itemsOf(target));
         items.flush();
-        return response(event);
+        return response(target);
     }
 
     /** Escolhe uma alternativa: as demais do grupo deixam de contar na estimativa. */
     @Transactional
-    public PlanResponse select(UUID userId, UUID eventId, UUID itemId) {
-        Event event = lock(userId, eventId);
-        EventCostItem chosen = item(userId, eventId, itemId);
+    public PlanResponse select(UUID userId, UUID eventId, LocalDate occurrence, UUID itemId) {
+        Target target = lock(userId, eventId, occurrence);
+        EventCostItem chosen = item(target, itemId);
         if (chosen.getOptionGroup() != null) {
-            List<EventCostItem> siblings = items.findByUserIdAndEventIdOrderByCreatedAtAsc(userId, eventId).stream()
+            List<EventCostItem> siblings = itemsOf(target).stream()
                     .filter(i -> chosen.getOptionGroup().equals(i.getOptionGroup())).toList();
-            if (siblings.stream().anyMatch(i -> !i.getId().equals(itemId) && activeExpense(userId, i) != null)) {
+            if (siblings.stream().anyMatch(i -> !i.getId().equals(itemId) && isLinked(userId, i))) {
                 throw new BusinessRuleException("Outra alternativa deste grupo já tem despesa registrada.");
             }
             siblings.forEach(i -> i.setSelected(i.getId().equals(itemId)));
             items.flush();
         }
-        return response(event);
+        return response(target);
     }
 
     /** Transforma a estimativa em despesa real (paga) ou em conta a pagar. */
     @Transactional
-    public PlanResponse registerExpense(UUID userId, UUID eventId, UUID itemId, ExpenseRequest req) {
-        Event event = lock(userId, eventId);
-        EventCostItem item = item(userId, eventId, itemId);
-        if (!item.isSelected()) throw new BusinessRuleException("Escolha esta alternativa antes de registrar a despesa.");
-        if (activeExpense(userId, item) != null) throw new BusinessRuleException("Este item já tem uma despesa registrada.");
+    public PlanResponse registerExpense(UUID userId, UUID eventId, LocalDate occurrence, UUID itemId, ExpenseRequest req) {
+        Target target = lock(userId, eventId, occurrence);
+        EventCostItem item = payable(target, itemId);
 
         LocalDate date = req.date() != null ? req.date() : LocalDate.now(clock);
         BigDecimal amount = req.amount() != null ? req.amount() : item.getAmount();
-        String description = cut(item.getDescription() + " · " + event.getTitle(), 120);
-        var created = transactionService.create(userId, new TransactionRequest(TransactionType.EXPENSE, description, amount, date,
-                req.paid() ? null : date, req.accountId(), item.getCategoryId(), null, req.paid(), req.paid() ? date : null, null, null));
+        var created = transactionService.create(userId, new TransactionRequest(TransactionType.EXPENSE, description(item, target), amount,
+                date, req.paid() ? null : date, req.accountId(), item.getCategoryId(), null, req.paid(), req.paid() ? date : null, null, null));
         item.setTransactionId(created.id());
         items.saveAndFlush(item);
-        return response(event);
+        return response(target);
+    }
+
+    /** Lança a compra no cartão a partir do item, ou vincula uma compra que já está em Cartões. */
+    @Transactional
+    public PlanResponse registerCardPurchase(UUID userId, UUID eventId, LocalDate occurrence, UUID itemId, CardPurchaseLinkRequest req) {
+        Target target = lock(userId, eventId, occurrence);
+        EventCostItem item = payable(target, itemId);
+
+        UUID purchaseId;
+        if (req.purchaseId() != null) {
+            purchaseId = purchases.findByIdAndUserId(req.purchaseId(), userId)
+                    .orElseThrow(() -> new NotFoundException("Compra não encontrada.")).getId();
+            if (items.existsByCardPurchaseId(purchaseId)) {
+                throw new BusinessRuleException("Esta compra já está vinculada a um item de evento.", "purchaseId");
+            }
+        } else {
+            if (req.cardId() == null) throw new BusinessRuleException("Informe o cartão.", "cardId");
+            purchaseId = cardService.createPurchase(userId, new PurchaseRequest(req.cardId(), description(item, target),
+                    req.amount() != null ? req.amount() : item.getAmount(), req.installments() != null ? req.installments() : 1,
+                    req.date() != null ? req.date() : LocalDate.now(clock), item.getCategoryId(), null)).id();
+        }
+        item.setTransactionId(null);   // sobra de uma despesa cancelada ou estornada
+        item.setCardPurchaseId(purchaseId);
+        items.saveAndFlush(item);
+        return response(target);
+    }
+
+    /** Desfaz só o vínculo: a compra continua em Cartões. */
+    @Transactional
+    public PlanResponse unlinkCardPurchase(UUID userId, UUID eventId, LocalDate occurrence, UUID itemId) {
+        Target target = lock(userId, eventId, occurrence);
+        item(target, itemId).setCardPurchaseId(null);
+        items.flush();
+        return response(target);
+    }
+
+    /** Repete numa data os custos já listados em outra (sem as despesas). */
+    @Transactional
+    public PlanResponse copyItems(UUID userId, UUID eventId, LocalDate occurrence) {
+        Target target = lock(userId, eventId, occurrence);
+        assertInSeries(target);
+        if (!itemsOf(target).isEmpty()) throw new BusinessRuleException("Esta data já tem custos listados.");
+        LocalDate source = copySource(target);
+        if (source == null) throw new BusinessRuleException("Ainda não há outra data com custos para copiar.");
+        for (EventCostItem original : items.findByUserIdAndEventIdOrderByCreatedAtAsc(userId, eventId)) {
+            if (!source.equals(original.getOccurrenceDate())) continue;
+            EventCostItem copy = new EventCostItem(userId, eventId, target.occurrence());
+            copy.fill(original.getDescription(), usableCategory(userId, original.getCategoryId()), original.getAmount(), original.getOptionGroup());
+            copy.setSelected(original.isSelected());
+            // Um a um, para a data de criação manter a ordem da lista original.
+            items.saveAndFlush(copy);
+        }
+        return response(target);
     }
 
     @Transactional
-    public PlanResponse addReserve(UUID userId, UUID eventId, ReserveRequest req) {
-        Event event = lock(userId, eventId);
-        assertOpen(event);
+    public PlanResponse addReserve(UUID userId, UUID eventId, LocalDate occurrence, ReserveRequest req) {
+        Target target = lock(userId, eventId, occurrence);
+        assertInSeries(target);
+        assertOpen(target);
         BigDecimal amount = MoneyRules.round(req.amount());
         if (amount.signum() == 0) throw new BusinessRuleException("Informe um valor diferente de zero.", "amount");
         LocalDate today = LocalDate.now(clock);
         LocalDate date = req.date() != null ? req.date() : today;
         if (date.isAfter(today)) throw new BusinessRuleException("A data da reserva não pode ser futura.", "date");
-        if (reservedTotal(userId, eventId).add(amount).signum() < 0) {
+        if (reservedTotal(target).add(amount).signum() < 0) {
             throw new BusinessRuleException("Não é possível liberar mais do que está guardado.", "amount");
         }
         String note = req.note() == null || req.note().isBlank() ? null : req.note().trim();
-        reserves.saveAndFlush(new EventReserveEntry(userId, eventId, amount, date, note));
-        return response(event);
+        reserves.saveAndFlush(new EventReserveEntry(userId, eventId, target.occurrence(), amount, date, note));
+        return response(target);
     }
 
     @Transactional
-    public PlanResponse deleteReserve(UUID userId, UUID eventId, UUID reserveId) {
-        Event event = lock(userId, eventId);
-        assertOpen(event);
+    public PlanResponse deleteReserve(UUID userId, UUID eventId, LocalDate occurrence, UUID reserveId) {
+        Target target = lock(userId, eventId, occurrence);
+        assertOpen(target);
         EventReserveEntry entry = reserves.findByIdAndUserIdAndEventId(reserveId, userId, eventId)
+                .filter(r -> Objects.equals(r.getOccurrenceDate(), target.occurrence()))
                 .orElseThrow(() -> new NotFoundException("Reserva não encontrada."));
-        if (reservedTotal(userId, eventId).subtract(entry.getAmount()).signum() < 0) {
+        if (reservedTotal(target).subtract(entry.getAmount()).signum() < 0) {
             throw new BusinessRuleException("Excluir esta reserva deixaria o total guardado negativo.");
         }
         reserves.delete(entry);
         reserves.flush();
-        return response(event);
+        return response(target);
     }
 
     // ---------- internos ----------
 
-    private PlanResponse response(Event event) {
-        UUID userId = event.getUserId();
-        List<EventCostItem> list = items.findByUserIdAndEventIdOrderByCreatedAtAsc(userId, event.getId());
-        List<EventReserveEntry> entries = reserves.findByUserIdAndEventIdOrderByEntryDateAscCreatedAtAsc(userId, event.getId());
-        Map<UUID, FinancialTransaction> linked = linked(userId, list);
-        long days = ChronoUnit.DAYS.between(LocalDate.now(clock), event.getEventDate());
+    private PlanResponse response(Target target) {
+        UUID userId = target.userId();
+        List<EventCostItem> list = itemsOf(target);
+        List<EventReserveEntry> entries = reservesOf(target);
+        Links links = links(userId, list);
+        long days = ChronoUnit.DAYS.between(LocalDate.now(clock), target.date());
         BigDecimal reserved = entries.stream().map(EventReserveEntry::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
-        PlanTotals t = totals(event, list, linked, reserved, days);
+        PlanTotals t = totals(target, list, links, reserved, days);
         List<CostItemResponse> itemResponses = list.stream().map(i -> {
-            FinancialTransaction tx = i.getTransactionId() == null ? null : linked.get(i.getTransactionId());
+            FinancialTransaction tx = links.expense(i);
+            CardLink card = links.purchase(i);
             return new CostItemResponse(i.getId(), i.getDescription(), i.getCategoryId(), i.getAmount(), i.getOptionGroup(), i.isSelected(),
-                    tx == null ? null : tx.getId(), tx == null ? null : tx.getStatus(), tx == null ? null : tx.getAmount());
+                    tx == null ? null : tx.getId(), tx == null ? null : tx.getStatus(), tx == null ? null : tx.getAmount(),
+                    card == null ? null : card.purchaseId(), card == null ? null : card.cardName(),
+                    card == null ? null : card.installments(), card == null ? null : card.total(), card == null ? null : card.paid());
         }).toList();
-        return new PlanResponse(event.getId(), event.getTitle(), event.getEventDate(), event.getStatus(), days, t.estimated(), t.paid(),
-                t.reserved(), t.outstanding(), t.held(), t.toReserve(), t.perWeek(), itemResponses,
+        LocalDate copyFrom = list.isEmpty() && !target.offSeries() ? copySource(target) : null;
+        return new PlanResponse(target.eventId(), target.occurrence(), target.offSeries(), copyFrom, target.event().getTitle(),
+                target.date(), target.status(), days, t.estimated(), t.paid(), t.reserved(), t.outstanding(), t.held(), t.toReserve(),
+                t.perWeek(), itemResponses,
                 entries.stream().map(r -> new ReserveResponse(r.getId(), r.getAmount(), r.getEntryDate(), r.getNote())).toList());
     }
 
-    private static PlanTotals totals(Event event, List<EventCostItem> list, Map<UUID, FinancialTransaction> linked, BigDecimal reserved,
-                                     long days) {
+    private static PlanTotals totals(Target target, List<EventCostItem> list, Links links, BigDecimal reserved, long days) {
         List<PlanTotals.Line> lines = list.stream().map(i -> {
-            FinancialTransaction tx = i.getTransactionId() == null ? null : linked.get(i.getTransactionId());
-            BigDecimal paid = tx != null && tx.getStatus() == TransactionStatus.SETTLED ? tx.getAmount() : null;
-            return new PlanTotals.Line(i.getAmount(), i.isSelected(), paid);
+            CardLink card = links.purchase(i);
+            if (card != null) return new PlanTotals.Line(i.getAmount(), i.isSelected(), card.paid(), card.total().subtract(card.paid()));
+            FinancialTransaction tx = links.expense(i);
+            if (tx == null) return new PlanTotals.Line(i.getAmount(), i.isSelected(), BigDecimal.ZERO, i.getAmount());
+            boolean settled = tx.getStatus() == TransactionStatus.SETTLED;
+            return new PlanTotals.Line(i.getAmount(), i.isSelected(), settled ? tx.getAmount() : BigDecimal.ZERO,
+                    settled ? BigDecimal.ZERO : tx.getAmount());
         }).toList();
-        return PlanTotals.of(lines, reserved, event.getStatus() == EventStatus.SCHEDULED, days);
+        return PlanTotals.of(lines, reserved, target.status() == EventStatus.SCHEDULED, days);
     }
 
-    /** Despesas vinculadas que ainda valem (nem canceladas nem estornadas). */
-    private Map<UUID, FinancialTransaction> linked(UUID userId, List<EventCostItem> list) {
-        List<UUID> ids = list.stream().map(EventCostItem::getTransactionId).filter(Objects::nonNull).toList();
-        if (ids.isEmpty()) return Map.of();
-        return transactions.findAllById(ids).stream().filter(t -> t.getUserId().equals(userId) && counts(t))
-                .collect(Collectors.toMap(FinancialTransaction::getId, Function.identity()));
+    /** Despesas que ainda valem (nem canceladas nem estornadas) e compras no cartão vinculadas aos itens. */
+    private Links links(UUID userId, List<EventCostItem> list) {
+        List<UUID> txIds = list.stream().map(EventCostItem::getTransactionId).filter(Objects::nonNull).toList();
+        Map<UUID, FinancialTransaction> expenses = txIds.isEmpty() ? Map.of()
+                : transactions.findAllById(txIds).stream().filter(t -> t.getUserId().equals(userId) && counts(t))
+                        .collect(Collectors.toMap(FinancialTransaction::getId, Function.identity()));
+
+        List<UUID> purchaseIds = list.stream().map(EventCostItem::getCardPurchaseId).filter(Objects::nonNull).toList();
+        if (purchaseIds.isEmpty()) return new Links(expenses, Map.of());
+        Map<UUID, BigDecimal> paid = installments.findByPurchaseIdIn(purchaseIds).stream().filter(p -> p.getPaidDate() != null)
+                .collect(Collectors.toMap(CardInstallment::getPurchaseId, CardInstallment::getAmount, BigDecimal::add));
+        Map<UUID, String> cardNames = cards.findByUserId(userId).stream().collect(Collectors.toMap(CreditCard::getId, CreditCard::getName));
+        Map<UUID, CardLink> linked = purchases.findAllById(purchaseIds).stream().filter(p -> p.getUserId().equals(userId))
+                .collect(Collectors.toMap(CardPurchase::getId, p -> new CardLink(p.getId(), cardNames.get(p.getCardId()),
+                        p.getInstallmentsCount(), p.getTotalAmount(), paid.getOrDefault(p.getId(), BigDecimal.ZERO))));
+        return new Links(expenses, linked);
     }
 
     private static boolean counts(FinancialTransaction t) {
@@ -261,28 +386,91 @@ public class EventPlanService {
         return transactions.findByIdAndUserId(item.getTransactionId(), userId).filter(EventPlanService::counts).orElse(null);
     }
 
-    /** Planejamento vale para eventos sem repetição; a trava serializa alterações do mesmo evento. */
-    private Event lock(UUID userId, UUID eventId) {
-        Event event = events.lockByIdAndUserId(eventId, userId).orElseThrow(EventPlanService::eventNotFound);
-        if (event.getRecurrenceRuleId() != null) {
-            throw new BusinessRuleException("Por enquanto o planejamento de custos vale apenas para eventos sem repetição.");
-        }
-        return event;
+    private boolean isLinked(UUID userId, EventCostItem item) {
+        return item.getCardPurchaseId() != null || activeExpense(userId, item) != null;
     }
 
-    private static void assertOpen(Event event) {
-        if (event.getStatus() != EventStatus.SCHEDULED) {
+    /** Item que ainda pode receber uma despesa ou compra. */
+    private EventCostItem payable(Target target, UUID itemId) {
+        EventCostItem item = item(target, itemId);
+        if (!item.isSelected()) throw new BusinessRuleException("Escolha esta alternativa antes de registrar a despesa.");
+        if (isLinked(target.userId(), item)) throw new BusinessRuleException("Este item já tem uma despesa registrada.");
+        return item;
+    }
+
+    private static String description(EventCostItem item, Target target) {
+        return cut(item.getDescription() + " · " + target.event().getTitle(), 120);
+    }
+
+    /** A trava no evento serializa alterações do mesmo planejamento. */
+    private Target lock(UUID userId, UUID eventId, LocalDate occurrence) {
+        Event event = events.lockByIdAndUserId(eventId, userId).orElseThrow(EventPlanService::eventNotFound);
+        return target(event, occurrence);
+    }
+
+    /** Valida a data pedida: tem que ser da série, ou já ter algo planejado (data que saiu da série). */
+    private Target target(Event event, LocalDate occurrence) {
+        if (event.getRecurrenceRuleId() == null) return existing(event, null);
+        if (occurrence == null) {
+            throw new BusinessRuleException("Este evento se repete: escolha a data que quer planejar.", "occurrence");
+        }
+        Target target = existing(event, occurrence);
+        if (target.offSeries() && itemsOf(target).isEmpty() && reservesOf(target).isEmpty()) {
+            throw new NotFoundException("Esta data não faz parte da repetição do evento.");
+        }
+        return target;
+    }
+
+    private Target existing(Event event, LocalDate occurrence) {
+        if (event.getRecurrenceRuleId() == null || occurrence == null) {
+            return new Target(event, null, event.getEventDate(), event.getStatus(), false);
+        }
+        RecurrenceRule rule = recurrence.require(event.getUserId(), event.getRecurrenceRuleId());
+        if (!recurrence.occursOn(rule, occurrence)) return new Target(event, occurrence, occurrence, EventStatus.CANCELED, true);
+        EventStatus status = states.findByItemTypeAndItemIdAndOccurrenceDate("EVENT", event.getId(), occurrence)
+                .map(OccurrenceState::getStatus).map(EventStatus::valueOf).orElse(EventStatus.SCHEDULED);
+        return new Target(event, occurrence, occurrence, status, false);
+    }
+
+    /** A data anterior mais próxima que tem custos; se não houver, a próxima depois dela. */
+    private LocalDate copySource(Target target) {
+        if (target.occurrence() == null) return null;
+        TreeSet<LocalDate> dates = items.findByUserIdAndEventIdOrderByCreatedAtAsc(target.userId(), target.eventId()).stream()
+                .map(EventCostItem::getOccurrenceDate).filter(d -> d != null && !d.equals(target.occurrence()))
+                .collect(Collectors.toCollection(TreeSet::new));
+        LocalDate before = dates.lower(target.occurrence());
+        return before != null ? before : dates.higher(target.occurrence());
+    }
+
+    private List<EventCostItem> itemsOf(Target target) {
+        return items.findByUserIdAndEventIdOrderByCreatedAtAsc(target.userId(), target.eventId()).stream()
+                .filter(i -> Objects.equals(i.getOccurrenceDate(), target.occurrence())).toList();
+    }
+
+    private List<EventReserveEntry> reservesOf(Target target) {
+        return reserves.findByUserIdAndEventIdOrderByEntryDateAscCreatedAtAsc(target.userId(), target.eventId()).stream()
+                .filter(r -> Objects.equals(r.getOccurrenceDate(), target.occurrence())).toList();
+    }
+
+    private static void assertInSeries(Target target) {
+        if (target.offSeries()) {
+            throw new BusinessRuleException("Esta data saiu da repetição do evento. Planeje uma das datas atuais.");
+        }
+    }
+
+    private static void assertOpen(Target target) {
+        if (target.status() != EventStatus.SCHEDULED) {
             throw new BusinessRuleException("Este evento já foi encerrado e a reserva dele foi liberada. Reagende o evento para mexer nela.");
         }
     }
 
-    private BigDecimal reservedTotal(UUID userId, UUID eventId) {
-        return reserves.findByUserIdAndEventIdOrderByEntryDateAscCreatedAtAsc(userId, eventId).stream()
-                .map(EventReserveEntry::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
+    private BigDecimal reservedTotal(Target target) {
+        return reservesOf(target).stream().map(EventReserveEntry::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
-    private EventCostItem item(UUID userId, UUID eventId, UUID itemId) {
-        return items.findByIdAndUserIdAndEventId(itemId, userId, eventId)
+    private EventCostItem item(Target target, UUID itemId) {
+        return items.findByIdAndUserIdAndEventId(itemId, target.userId(), target.eventId())
+                .filter(i -> Objects.equals(i.getOccurrenceDate(), target.occurrence()))
                 .orElseThrow(() -> new NotFoundException("Item de custo não encontrado."));
     }
 
@@ -311,6 +499,11 @@ public class EventPlanService {
         if (!c.isActive()) throw new BusinessRuleException("A categoria está inativa.", "categoryId");
         if (c.getType() == CategoryType.INCOME) throw new BusinessRuleException("Use uma categoria de despesa.", "categoryId");
         return c.getId();
+    }
+
+    private UUID usableCategory(UUID userId, UUID id) {
+        if (id == null) return null;
+        return categories.findByIdAndUserId(id, userId).filter(Category::isActive).map(Category::getId).orElse(null);
     }
 
     private static BigDecimal sum(List<PlanSummary> list, Function<PlanSummary, BigDecimal> value) {
