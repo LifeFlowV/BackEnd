@@ -67,6 +67,10 @@ public class FinancialTransaction extends UserOwnedEntity {
     @Column(name = "source_ref", updatable = false)
     private LocalDate sourceRef;
 
+    /** Linha do extrato importado que originou ou confirmou esta transação. */
+    @Column(name = "import_ref", length = 120)
+    private String importRef;
+
     @ElementCollection
     @CollectionTable(name = "transaction_tag", joinColumns = @JoinColumn(name = "transaction_id"))
     @Column(name = "tag_id")
@@ -117,6 +121,7 @@ public class FinancialTransaction extends UserOwnedEntity {
         this.sourceId = sourceId;
         this.sourceRef = sourceRef;
     }
+    public void importedFrom(String ref) { this.importRef = ref; }
     public void markReversed() { this.reversed = true; }
     public void setDueDate(LocalDate dueDate) { this.dueDate = dueDate; }
     public void setCategoryId(UUID categoryId) { this.categoryId = categoryId; }
@@ -144,5 +149,6 @@ public class FinancialTransaction extends UserOwnedEntity {
     public SourceType getSourceType() { return sourceType; }
     public UUID getSourceId() { return sourceId; }
     public LocalDate getSourceRef() { return sourceRef; }
+    public String getImportRef() { return importRef; }
     public Set<UUID> getTagIds() { return tagIds; }
 }

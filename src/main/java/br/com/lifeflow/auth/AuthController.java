@@ -2,6 +2,7 @@ package br.com.lifeflow.auth;
 
 import br.com.lifeflow.auth.dto.ChangePasswordRequest;
 import br.com.lifeflow.auth.dto.LoginRequest;
+import br.com.lifeflow.security.SessionRevoker;
 import br.com.lifeflow.common.exception.TooManyRequestsException;
 import org.springframework.security.core.AuthenticationException;
 import br.com.lifeflow.auth.dto.RegisterRequest;
@@ -32,13 +33,17 @@ public class AuthController {
     private final AuthService authService;
     private final AuthenticationManager authenticationManager;
     private final UserRepository users;
-    private final LoginAttemptTracker attempts;
+    private final LoginThrottle throttle;
+    private final SessionRevoker sessions;
+    private final PasswordConfirmation confirmation;
     private final SecurityContextRepository contextRepository = new HttpSessionSecurityContextRepository();
     private final SecurityContextHolderStrategy holderStrategy = SecurityContextHolder.getContextHolderStrategy();
 
     public AuthController(AuthService authService, AuthenticationManager authenticationManager, UserRepository users,
-                          LoginAttemptTracker attempts) {
-        this.attempts = attempts;
+                          LoginThrottle throttle, SessionRevoker sessions, PasswordConfirmation confirmation) {
+        this.throttle = throttle;
+        this.sessions = sessions;
+        this.confirmation = confirmation;
         this.authService = authService;
         this.authenticationManager = authenticationManager;
         this.users = users;
@@ -55,18 +60,19 @@ public class AuthController {
     @PostMapping("/login")
     public UserResponse login(@Valid @RequestBody LoginRequest body,
                               HttpServletRequest request, HttpServletResponse response) {
-        String key = body.email().trim().toLowerCase() + "|" + request.getRemoteAddr();
-        if (attempts.isLocked(key)) {
-            throw new TooManyRequestsException("Muitas tentativas de login. Aguarde alguns minutos e tente novamente.", attempts.retryAfterSeconds(key));
+        String origin = request.getRemoteAddr();
+        long wait = throttle.retryAfterSeconds(body.email(), origin);
+        if (wait > 0) {
+            throw new TooManyRequestsException("Muitas tentativas de login. Aguarde alguns minutos e tente novamente.", wait);
         }
         AuthUser principal;
         try {
             principal = startSession(body.email().trim(), body.password(), request, response);
         } catch (AuthenticationException e) {
-            attempts.recordFailure(key);
+            throttle.recordFailure(body.email(), origin);
             throw e;
         }
-        attempts.recordSuccess(key);
+        throttle.recordSuccess(body.email(), origin);
         return UserResponse.from(users.findById(principal.getId()).orElseThrow());
     }
 
@@ -77,8 +83,13 @@ public class AuthController {
     }
 
     @PostMapping("/password")
-    public ResponseEntity<Void> changePassword(@AuthenticationPrincipal AuthUser principal, @Valid @RequestBody ChangePasswordRequest body) {
-        authService.changePassword(principal.getId(), body);
+    public ResponseEntity<Void> changePassword(@AuthenticationPrincipal AuthUser principal, @Valid @RequestBody ChangePasswordRequest body,
+                                               HttpServletRequest request) {
+        confirmation.guard(principal.getId().toString(), "currentPassword", () -> {
+            authService.changePassword(principal.getId(), body);
+            return null;
+        });
+        sessions.revokeOthers(principal.getUsername(), request.getSession().getId());
         return ResponseEntity.noContent().build();
     }
 

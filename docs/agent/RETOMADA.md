@@ -8,7 +8,16 @@ Atualizado em 2026-10-30.
 4. Resuma objetivo, mudanças recentes, riscos e a menor próxima entrega para o usuário.
 5. Ao executar trabalho, atualize backlog, decisões e estado com fatos e testes, além desta página.
 
-## Última entrega: LF-003 em revisão
+## Última entrega: LF-006, LF-007 e dados da pessoa, 2026-12-22
+Branch `claude/project-thread-20axkd` (BackEnd e FrontEnd), sobre `claude/versao-de-teste`. Matriz de segurança e
+concorrência, três corridas corrigidas, baixar os dados e excluir a conta, guia de execução local. Sem migração nova.
+Próximo passo: revisão do Alisson e publicação das entregas (ver "Próximos itens" no BACKLOG).
+
+## Entrega anterior: custo estimado de eventos (LF-004/LF-005), 2026-12-22
+Branch `claude/project-thread-5zoi1x` no BackEnd e no FrontEnd. Migração `V11__planejamento_de_eventos.sql` (só tabelas novas). Regras no README e em D-007. 167 testes aprovados em PostgreSQL 16 local; nenhuma ação em produção. Publicar: mesclar primeiro o BackEnd (o Render aplica a migração) e depois o FrontEnd.
+Próximo passo possível: vincular compras no cartão a um item de custo; planejamento para eventos recorrentes.
+
+## Entrega anterior: LF-003 (PR já mesclado)
 Base backend `51f4b29` (PR #2 integrado externamente), frontend `dcdb7df`. Branch `fix/lifeflow-parcelas-ciclo-lf003`, 2026-10-30.
 - Dois defeitos reproduzidos: combinações que geram parcela zero chegavam ao CHECK do banco/409 genérico; vencimentos em dias inexistentes podiam coincidir com fechamento.
 - Correções propostas: validar antes de salvar, com erro 422 em installments; comparar datas efetivas e mover vencimento ao mês seguinte se necessário. Faturas históricas não foram alteradas.

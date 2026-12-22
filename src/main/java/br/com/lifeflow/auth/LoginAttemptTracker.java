@@ -47,4 +47,8 @@ public class LoginAttemptTracker {
     public void recordSuccess(String key) {
         states.remove(key);
     }
+
+    public void forgetPrefix(String prefix) {
+        states.keySet().removeIf(key -> key.startsWith(prefix));
+    }
 }

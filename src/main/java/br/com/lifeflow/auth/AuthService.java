@@ -2,6 +2,8 @@ package br.com.lifeflow.auth;
 
 import br.com.lifeflow.auth.dto.ChangePasswordRequest;
 import br.com.lifeflow.auth.dto.RegisterRequest;
+import br.com.lifeflow.auth.reset.PasswordResetTokenRepository;
+import java.time.Clock;
 import br.com.lifeflow.common.exception.BusinessRuleException;
 import java.util.UUID;
 import br.com.lifeflow.category.CategoryService;
@@ -20,9 +22,13 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final CategoryService categoryService;
     private final PaymentMethodService paymentMethodService;
+    private final PasswordResetTokenRepository resetTokens;
+    private final Clock clock;
 
     public AuthService(UserRepository users, PasswordEncoder passwordEncoder, CategoryService categoryService,
-                       PaymentMethodService paymentMethodService) {
+                       PaymentMethodService paymentMethodService, PasswordResetTokenRepository resetTokens, Clock clock) {
+        this.resetTokens = resetTokens;
+        this.clock = clock;
         this.paymentMethodService = paymentMethodService;
         this.users = users;
         this.passwordEncoder = passwordEncoder;
@@ -53,5 +59,6 @@ public class AuthService {
         }
         user.changePasswordHash(passwordEncoder.encode(req.newPassword()));
         users.saveAndFlush(user);
+        resetTokens.invalidateAll(userId, clock.instant());
     }
 }

@@ -34,6 +34,11 @@ Esta documentação não reinicia serviços, não faz deploy, não altera banco 
 - Pendem E2E por navegador/HTTP e infraestrutura publicada, upgrade de migrações com dados existentes, LF-003 e revisão ampla de segurança/concorrência. Testes verdes não eliminam divergências entre expectativas existentes e regras desejadas.
 - Instância PostgreSQL criada para a avaliação foi encerrada. Nenhum merge/deploy.
 
+## Custo estimado de eventos — 2026-12-22
+- Base: backend `bb0d10f` (PR #3 mesclado), frontend `dcdb7df`. Linha de base reproduzida: 154 testes aprovados.
+- Depois da entrega: 167 testes/21 suítes aprovados, zero falhas/erros, PostgreSQL 16 local descartável. Inclui isolamento entre usuários e duas requisições simultâneas de despesa (só uma é aceita).
+- A V10 criou `monthly_budget` sem RLS e o Supabase confirma a tabela desprotegida em produção (consulta somente leitura em 2026-12-22). A V11 habilita a RLS; vale a partir da publicação.
+
 ## LF-003 — revalidação e correções em revisão
 - Base main atual: backend `51f4b29`, após merge externo do PR #2; frontend permanece `dcdb7df`. Código funcional e instruções não mudaram desde a baseline.
 - Reproduzidos dois defeitos: parcela zero planejada causa violação de CHECK/409 genérico (não é salva); dias nominais ajustados a meses curtos podem fazer vencimento coincidir com fechamento.
@@ -41,3 +46,9 @@ Esta documentação não reinicia serviços, não faz deploy, não altera banco 
 - Antes: 12 casos novos, 7 falhas esperadas de reprodução. Depois: 29 testes focados e suíte completa de 154 testes/19 suítes aprovados, zero falhas/erros/ignorados, em PostgreSQL local isolado. Pagamentos parciais, quitação, saldo, limite e isolamento cobertos nos cenários descritos.
 - Evidências e limites: [LF003_2026-10-30.md](LF003_2026-10-30.md). Código ainda sujeito à revisão do PR; não foi aplicado em produção.
 - Pendências: LF-010 (explicação da distribuição de centavos no frontend), E2E local por navegador, avaliação separada de datas históricas se necessária e revisão ampla de concorrência/segurança. Não inferir saúde atual dos serviços publicados desta suíte.
+
+## Backlog: segurança, dados da pessoa e execução local — 2026-12-22
+- Base: `claude/versao-de-teste` (inclui V14, V15 e V20). Sem migração nova.
+- 232 testes no backend, zero falhas, PostgreSQL 16 local; passos de "Execução local" do README repetidos em um banco vazio.
+- No navegador, com o backend local: baixar os dados, senha errada, excluir a conta e tentar entrar de novo.
+- Produção não foi acessada nem alterada. APK não foi testado em aparelho.

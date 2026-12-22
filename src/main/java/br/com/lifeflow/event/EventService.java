@@ -6,6 +6,7 @@ import br.com.lifeflow.category.CategoryRepository;
 import br.com.lifeflow.common.exception.BusinessRuleException;
 import br.com.lifeflow.common.exception.NotFoundException;
 import br.com.lifeflow.event.dto.EventDtos.*;
+import br.com.lifeflow.eventplan.EventPlanSeries;
 import br.com.lifeflow.recurrence.OccurrenceState;
 import br.com.lifeflow.recurrence.OccurrenceStateRepository;
 import br.com.lifeflow.recurrence.RecurrenceRule;
@@ -36,10 +37,13 @@ public class EventService {
     private final RecurrenceService recurrence;
     private final OccurrenceStateRepository states;
     private final CalendarService calendar;
+    private final EventPlanSeries plans;
     private final Clock clock;
 
     public EventService(EventRepository events, CategoryRepository categories, TagRepository tags, RecurrenceService recurrence,
-                        OccurrenceStateRepository states, CalendarService calendar, Clock clock) {
+                        OccurrenceStateRepository states, CalendarService calendar,
+                        EventPlanSeries plans, Clock clock) {
+        this.plans = plans;
         this.events = events;
         this.categories = categories;
         this.tags = tags;
@@ -89,7 +93,11 @@ public class EventService {
         validate(req);
         if (e.getRecurrenceRuleId() == null) {
             fields(userId, e, req);
-            if (req.recurrence() != null) e.setRecurrenceRuleId(recurrence.create(userId, req.recurrence(), req.date()).getId());
+            if (req.recurrence() != null) {
+                RecurrenceRule created = recurrence.create(userId, req.recurrence(), req.date());
+                e.setRecurrenceRuleId(created.getId());
+                plans.becameSeries(userId, id, created, req.date());
+            }
             events.saveAndFlush(e);
             return toResponse(e, e.getEventDate());
         }
@@ -107,6 +115,7 @@ public class EventService {
                     rule.setStartDate(req.date());
                 }
                 events.saveAndFlush(e);
+                plans.ruleChanged(userId, id, rule);
                 return toResponse(e, e.getEventDate());
             }
             case THIS -> {
@@ -114,6 +123,7 @@ public class EventService {
                 Event single = new Event(userId);
                 fields(userId, single, noRecurrence(req));
                 events.saveAndFlush(single);
+                plans.detached(userId, id, occurrence, single.getId());
                 return toResponse(single, single.getEventDate());
             }
             default -> {
@@ -124,6 +134,7 @@ public class EventService {
                 fields(userId, following, noRecurrence(req));
                 following.setRecurrenceRuleId(next.getId());
                 events.saveAndFlush(following);
+                plans.split(userId, id, occurrence, following.getId(), next);
                 return toResponse(following, following.getEventDate());
             }
         }
@@ -153,12 +164,16 @@ public class EventService {
         Scope sc = scope == null ? Scope.ALL : scope;
         LocalDate today = LocalDate.now(clock);
         switch (sc) {
-            case THIS -> { assertOccurrence(rule, occurrence); recurrence.skip(rule, occurrence); }
+            case THIS -> { assertOccurrence(rule, occurrence); recurrence.skip(rule, occurrence); plans.removed(userId, id, occurrence); }
             case THIS_AND_FOLLOWING -> {
                 assertOccurrence(rule, occurrence);
-                if (!occurrence.isAfter(rule.getStartDate())) hardDelete(userId, e); else recurrence.endBefore(rule, occurrence);
+                if (!occurrence.isAfter(rule.getStartDate())) hardDelete(userId, e);
+                else { recurrence.endBefore(rule, occurrence); plans.removedFrom(userId, id, occurrence); }
             }
-            default -> { if (!rule.getStartDate().isBefore(today)) hardDelete(userId, e); else recurrence.endBefore(rule, today); }
+            default -> {
+                if (!rule.getStartDate().isBefore(today)) hardDelete(userId, e);
+                else { recurrence.endBefore(rule, today); plans.removedFrom(userId, id, today); }
+            }
         }
     }
 

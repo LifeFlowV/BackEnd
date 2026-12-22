@@ -1,0 +1,110 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: lifeflow
+          POSTGRES_PASSWORD: lifeflow_dev
+          POSTGRES_DB: lifeflow_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U lifeflow" --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - run: mvn -B verify
+
+  # Testes de navegador: o servidor desta branch com o site (repositório FrontEnd, público) num banco descartável.
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: lifeflow
+          POSTGRES_PASSWORD: lifeflow_dev
+          POSTGRES_DB: lifeflow_e2e
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U lifeflow" --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - run: mvn -B -q -DskipTests package
+
+      - name: Escolher a branch do site (a de mesmo nome, senão a main)
+        id: site
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: |
+          if git ls-remote --exit-code --heads https://github.com/LifeFlowV/FrontEnd.git "refs/heads/$BRANCH" >/dev/null; then
+            echo "ref=$BRANCH" >> "$GITHUB_OUTPUT"
+          else
+            echo "ref=main" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        with:
+          repository: LifeFlowV/FrontEnd
+          ref: ${{ steps.site.outputs.ref }}
+          path: site
+      - name: Ver se o site já tem os testes
+        id: suite
+        run: |
+          if [ -f site/e2e/playwright.config.ts ]; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::O site nesta branch ainda não tem testes de navegador; nada foi testado aqui."
+          fi
+      - uses: actions/setup-node@v4
+        if: steps.suite.outputs.ok == 'true'
+        with:
+          node-version: 22
+      - name: Instalar o site e o navegador
+        if: steps.suite.outputs.ok == 'true'
+        working-directory: site
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Subir o servidor
+        if: steps.suite.outputs.ok == 'true'
+        env:
+          SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/lifeflow_e2e
+          SPRING_DATASOURCE_USERNAME: lifeflow
+          SPRING_DATASOURCE_PASSWORD: lifeflow_dev
+        run: |
+          nohup java -jar target/lifeflow-backend-*.jar > server.log 2>&1 &
+          for i in $(seq 60); do curl -sf http://localhost:8080/api/actuator/health >/dev/null && exit 0; sleep 2; done
+          cat server.log; exit 1
+      - name: Testes de navegador
+        if: steps.suite.outputs.ok == 'true'
+        working-directory: site
+        run: npm run e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e
+          path: |
+            site/e2e/report
+            site/e2e/results
+            server.log
