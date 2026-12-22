@@ -26,9 +26,9 @@ Recuperação de senha e revisão de login e proteção dos dados. Sem merge nem
 | Cadastro sem limite de tentativas e sem confirmação de e-mail | Baixa | Pendente |
 | Não há como excluir a conta nem baixar todos os dados (LGPD) | Produto | Pendente |
 
-O alerta do Supabase sobre RLS desligada em `flyway_schema_history` continua: ligar RLS nela **dentro de uma migração trava a subida** (testado). Se quiser silenciar o alerta, rode uma vez no editor SQL: `ALTER TABLE public.flyway_schema_history ENABLE ROW LEVEL SECURITY;`
+Em 2026-12-22, com autorização de Alisson, a RLS foi ligada direto no banco de produção em `flyway_schema_history` e `monthly_budget` (`ALTER TABLE ... ENABLE ROW LEVEL SECURITY`); o alerta de segurança do Supabase deixou de apontar erros. A retirada dos privilégios de `anon`/`authenticated` ainda depende da publicação da V12. Ligar RLS em `flyway_schema_history` **dentro de uma migração trava a subida** (testado), por isso a V12 não faz isso.
 
 ## Testes executados
 - `mvn test` em PostgreSQL 16 local: 179 testes, sem falhas.
 - Migração V10 → V12 num banco local com papéis `anon`/`authenticated` simulando o Supabase.
-- Nada foi alterado no banco de produção; lá houve só consultas de leitura.
+- No banco de produção houve consultas de leitura e a ativação de RLS descrita acima.
