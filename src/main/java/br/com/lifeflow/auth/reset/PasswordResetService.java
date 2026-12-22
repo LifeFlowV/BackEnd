@@ -104,7 +104,7 @@ public class PasswordResetService {
             Issued issued = transaction.execute(status -> issue(email));
             if (issued == null) return;
             String link = baseUrl + "/redefinir-senha#token=" + issued.token();
-            emailSender.send(issued.email(), "Redefinir sua senha do LifeFlow", textBody(link), htmlBody(link));
+            emailSender.send(issued.email(), "Redefinir sua senha do Tempo e Troco", textBody(link), htmlBody(link));
         } catch (RuntimeException e) {
             // Sem o token nem o link no log.
             log.error("Falha ao enviar o e-mail de recuperação de senha: {}", e.getClass().getSimpleName());
@@ -151,7 +151,7 @@ public class PasswordResetService {
     }
 
     private String textBody(String link) {
-        return "Recebemos um pedido para redefinir a senha da sua conta no LifeFlow.\n\n"
+        return "Recebemos um pedido para redefinir a senha da sua conta no Tempo e Troco.\n\n"
                 + "Para escolher uma nova senha, abra este link (vale por " + tokenTtl.toMinutes() + " minutos e só funciona uma vez):\n"
                 + link + "\n\n"
                 + "Se você não fez esse pedido, ignore este e-mail. Sua senha continua a mesma.\n";
@@ -159,7 +159,7 @@ public class PasswordResetService {
 
     private String htmlBody(String link) {
         String href = HtmlUtils.htmlEscape(link);
-        return "<p>Recebemos um pedido para redefinir a senha da sua conta no LifeFlow.</p>"
+        return "<p>Recebemos um pedido para redefinir a senha da sua conta no Tempo e Troco.</p>"
                 + "<p><a href=\"" + href + "\">Escolher uma nova senha</a></p>"
                 + "<p>O link vale por " + tokenTtl.toMinutes() + " minutos e só funciona uma vez.</p>"
                 + "<p>Se você não fez esse pedido, ignore este e-mail. Sua senha continua a mesma.</p>";
