@@ -38,7 +38,7 @@ public class UserDataController {
     /** Cópia de tudo o que a pessoa registrou, em um arquivo JSON. */
     @GetMapping("/export")
     public ResponseEntity<UserDataService.Export> export(@AuthenticationPrincipal AuthUser user) {
-        String file = "lifeflow-dados-" + LocalDate.now(clock) + ".json";
+        String file = "tempo-e-troco-dados-" + LocalDate.now(clock) + ".json";
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(file).build().toString())
                 .header(HttpHeaders.CACHE_CONTROL, "no-store")
