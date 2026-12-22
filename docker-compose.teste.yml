@@ -1,0 +1,51 @@
+# Ambiente local de teste: banco, backend e site. Não usa nada de produção.
+# Espera os repositórios lado a lado nas pastas BackEnd e FrontEnd. Passo a passo em FrontEnd/COMO-RODAR.md.
+#   docker compose -f docker-compose.teste.yml up --build
+name: lifeflow-teste
+
+services:
+  banco:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: lifeflow
+      POSTGRES_USER: lifeflow
+      POSTGRES_PASSWORD: lifeflow_dev
+    volumes:
+      - banco:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lifeflow -d lifeflow"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build: .
+    environment:
+      # o Dockerfile é o de produção; aqui o perfil e o banco são os locais
+      SPRING_PROFILES_ACTIVE: local
+      PORT: "8080"
+      DB_URL: jdbc:postgresql://banco:5432/lifeflow
+      DB_USER: lifeflow
+      DB_PASSWORD: lifeflow_dev
+      MAIL_PROVIDER: log
+      APP_BASE_URL: http://localhost:5173
+    depends_on:
+      banco:
+        condition: service_healthy
+
+  site:
+    image: node:22-alpine
+    working_dir: /app
+    command: sh -c "npm ci && npx vite --host 0.0.0.0"
+    environment:
+      VITE_API_TARGET: http://api:8080
+    volumes:
+      - ../FrontEnd:/app
+      - /app/node_modules
+    ports:
+      - "127.0.0.1:5173:5173"
+    depends_on:
+      - api
+
+volumes:
+  banco:
