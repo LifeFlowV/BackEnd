@@ -1,9 +1,5 @@
 package br.com.lifeflow.security;
 
-import br.com.lifeflow.auth.LoginAttemptTracker;
-import java.time.Clock;
-import java.time.Duration;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
@@ -38,6 +34,7 @@ public class SecurityConfig {
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/api/auth/register", "/api/auth/login").permitAll()
+                .requestMatchers("/api/auth/password/forgot", "/api/auth/password/reset").permitAll()
                 .requestMatchers("/api/actuator/health", "/api/actuator/health/**").permitAll()
                 .requestMatchers("/api/docs/**", "/api/swagger-ui/**", "/api/swagger-ui.html").permitAll()
                 .requestMatchers("/api/**").authenticated()
@@ -64,9 +61,4 @@ public class SecurityConfig {
         return configuration.getAuthenticationManager();
     }
 
-    @Bean
-    LoginAttemptTracker loginAttemptTracker(Clock clock, @Value("${lifeflow.security.max-login-failures:5}") int maxFailures,
-                                            @Value("${lifeflow.security.login-lock-minutes:15}") long lockMinutes) {
-        return new LoginAttemptTracker(maxFailures, Duration.ofMinutes(lockMinutes), clock);
-    }
 }

@@ -10,6 +10,7 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
+    out-of-order: true          # frentes paralelas podem publicar as migrações (V11, V12, V13…) em qualquer ordem
   session:
     store-type: jdbc
     jdbc:
@@ -45,8 +46,16 @@ management:
 lifeflow:
   zone: ${APP_ZONE:America/Sao_Paulo}   # fuso usado para "hoje" (ADR-006)
   security:
-    max-login-failures: 5
+    max-login-failures: 5          # por e-mail e origem
+    max-account-login-failures: 20 # por e-mail, somando todas as origens
     login-lock-minutes: 15
+  app:
+    base-url: ${APP_BASE_URL:}     # endereço do site, usado nos links enviados por e-mail
+  mail:
+    provider: ${MAIL_PROVIDER:none}   # none | brevo | log (só desenvolvimento)
+    from: ${MAIL_FROM:}
+    from-name: ${MAIL_FROM_NAME:LifeFlow}
+    brevo-api-key: ${BREVO_API_KEY:}
 
 springdoc:
   api-docs:
