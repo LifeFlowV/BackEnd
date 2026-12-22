@@ -56,6 +56,18 @@ repositórios lado a lado.
 - Quanto por mês = o que falta ÷ meses até o prazo, contando o mês atual e o do prazo, arredondado para cima.
 - Excluir a meta apaga os lançamentos dela e o dinheiro volta a ficar livre.
 
+## Google Agenda
+
+Opcional: só aparece quando `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` e `APP_BASE_URL` estão preenchidos. No Google Cloud, o endereço de retorno é `APP_BASE_URL` + `/api/google/callback` e o escopo é `https://www.googleapis.com/auth/calendar.events`.
+
+`GET /api/google/status`, `POST /api/google/connect` (devolve o endereço de autorização do Google), `GET /api/google/callback`, `POST /api/google/sync` e `DELETE /api/google/connection`.
+
+- Vale a agenda principal, de 30 dias atrás a 180 dias à frente. Criar, alterar e apagar valem nos dois sentidos; se o mesmo campo mudou nos dois lados, fica o do app.
+- Só compromissos: tarefas e contas não vão para o Google. Cada data de uma série do app vai como um evento separado, e cada repetição do Google chega como um compromisso avulso.
+- Convites de outras pessoas e aniversários são só leitura no Google. Um compromisso com custos planejados não é apagado mesmo que saia do Google.
+- Cancelar no app tira do Google o que o app pôs lá.
+- O token do Google é guardado cifrado com o segredo do cliente e fica fora da cópia dos dados. Trocar o segredo pede conectar de novo.
+
 ## Seus dados
 
 `GET /api/user-data/export` devolve um arquivo JSON com tudo o que a pessoa registrou (sem a senha).

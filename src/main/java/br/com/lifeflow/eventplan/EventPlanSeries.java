@@ -67,6 +67,14 @@ public class EventPlanSeries {
         remove(userId, eventId, date -> date != null && !date.isBefore(from));
     }
 
+    /** Há custo ou reserva nessa data? Data nula = evento sem repetição (qualquer registro conta). */
+    public boolean hasPlan(UUID userId, UUID eventId, LocalDate occurrence) {
+        return items.findByUserIdAndEventIdOrderByCreatedAtAsc(userId, eventId).stream()
+                .anyMatch(i -> occurrence == null || occurrence.equals(i.getOccurrenceDate()))
+                || reserves.findByUserIdAndEventId(userId, eventId).stream()
+                        .anyMatch(r -> occurrence == null || occurrence.equals(r.getOccurrenceDate()));
+    }
+
     // ---------- internos ----------
 
     private void relocate(UUID userId, UUID fromId, UUID toId, RecurrenceRule rule, Set<LocalDate> dates) {

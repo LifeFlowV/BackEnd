@@ -115,3 +115,11 @@ Também mudou: com conta a pagar vinculada, o "falta guardar" usa o valor real d
 **Decisão:** reserva virtual, com prazo opcional e quanto guardar por mês. O guardado sai do "livre até o fim do mês" e do "disponível".  
 **Consequências e riscos:** quem de fato move o dinheiro para uma poupança cadastrada no app continua com ele no saldo consolidado, e a meta o marca como não livre. Migração V21 (só tabelas novas, com RLS).  
 **Status:** em PR, aguarda revisão de Alisson.
+
+## D-014 — Sincronização com o Google Agenda
+**Data:** 2026-12-22  
+**Contexto:** escolha de Alisson entre as funções grandes: ver os compromissos nos dois lados.  
+**Opções:** agenda principal (`calendar.events`) ou uma agenda separada criada pelo app (`calendar.app.created`, que não mostra os compromissos que a pessoa já tem).  
+**Decisão:** agenda principal, nos dois sentidos, sincronizando quando o app é usado (sem tarefa agendada nem notificações do Google). Migração V22 (só tabelas novas, com RLS).  
+**Consequências e riscos:** apagar em um lado apaga no outro. O escopo é sensível para o Google: sem a verificação do app, a tela de autorização mostra um aviso e há limite de 100 pessoas; em modo de teste o acesso vence a cada 7 dias.  
+**Status:** em PR, aguarda revisão de Alisson.
