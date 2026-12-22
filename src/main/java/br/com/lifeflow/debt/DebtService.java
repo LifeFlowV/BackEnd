@@ -294,7 +294,8 @@ public class DebtService {
             else if (next == null || i.getDueDate().isBefore(next)) next = i.getDueDate();
             if (st == InstallmentStatus.OVERDUE) overdue = true;
             BigDecimal remaining = i.totalDue().subtract(p).max(BigDecimal.ZERO);
-            BigDecimal penalty = (st == InstallmentStatus.OVERDUE && d.getPenaltyRate() != null)
+            // Multa já lançada não é sugerida outra vez: cobraria multa sobre a multa no pagamento seguinte.
+            BigDecimal penalty = (st == InstallmentStatus.OVERDUE && d.getPenaltyRate() != null && i.getAdjustment().signum() <= 0)
                     ? MoneyRules.round(remaining.multiply(d.getPenaltyRate()).divide(BigDecimal.valueOf(100), 6, RoundingMode.HALF_UP)) : BigDecimal.ZERO.setScale(2);
             lines.add(new InstallmentResponse(i.getId(), i.getNumber(), i.getPrincipal(), i.getInterest(), i.getAdjustment(), i.totalDue(), p,
                     remaining, i.getDueDate(), st, loaded.lastPayment.get(i.getId()), penalty));

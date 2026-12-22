@@ -88,6 +88,25 @@ class DebtIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void multaJaLancadaNaoESugeridaDeNovo() throws Exception {
+        MockHttpSession s = newUserSession();
+        String conta = account(s, "1000.00");
+        Map<String, Object> atrasada = debt("100.00", 1, null);
+        atrasada.put("contractDate", LocalDate.now().minusDays(40).toString());
+        atrasada.put("firstDueDate", LocalDate.now().minusDays(5).toString());
+        atrasada.put("penaltyRate", "2");
+        String dividaId = idOf(postAs(s, "/api/debts", atrasada));
+        String parcela = firstInstallment(s, dividaId);
+        getAs(s, "/api/debts/" + dividaId).andExpect(jsonPath("$.installments[0].suggestedPenalty").value(2.00));
+        Map<String, Object> parcial = new HashMap<>();
+        parcial.put("accountId", conta); parcial.put("amount", "50.00"); parcial.put("lateFee", "2.00");
+        postAs(s, "/api/debts/installments/" + parcela + "/payments", parcial).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.installments[0].status").value("OVERDUE"))
+                .andExpect(jsonPath("$.installments[0].remaining").value(52.00))
+                .andExpect(jsonPath("$.installments[0].suggestedPenalty").value(0.00));
+    }
+
+    @Test
     void resumoMostraTotaisPrevisaoMensalEProximosVencimentos() throws Exception {
         MockHttpSession s = newUserSession();
         postAs(s, "/api/debts", debt("1200.00", 3, null)).andExpect(status().isCreated());

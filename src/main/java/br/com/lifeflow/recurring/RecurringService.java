@@ -171,7 +171,10 @@ public class RecurringService {
     private RecurringResponse toResponse(RecurringTemplate t) {
         RecurrenceRule rule = recurrence.require(t.getUserId(), t.getRecurrenceRuleId());
         LocalDate today = LocalDate.now(clock);
-        LocalDate next = recurrence.expand(rule, today, today.plusYears(1)).stream().findFirst().orElse(null);
+        // A próxima que falta pagar: a que já foi paga adiantada não volta a ser oferecida.
+        Set<LocalDate> paid = txs.findByUserIdAndSourceTypeAndSourceId(t.getUserId(), SourceType.RECURRING, t.getId()).stream()
+                .map(FinancialTransaction::getSourceRef).filter(Objects::nonNull).collect(Collectors.toSet());
+        LocalDate next = recurrence.expand(rule, today, today.plusYears(1)).stream().filter(d -> !paid.contains(d)).findFirst().orElse(null);
         return new RecurringResponse(t.getId(), t.getDescription(), t.getType(), t.getAmount(), t.getAccountId(), t.getCategoryId(), t.getPaymentMethodId(),
                 t.isActive(), t.getNotes(), recurrence.toResponse(rule), next);
     }
