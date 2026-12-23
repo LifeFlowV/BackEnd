@@ -1,6 +1,7 @@
 package br.com.lifeflow.userdata;
 
 import br.com.lifeflow.auth.PasswordConfirmation;
+import br.com.lifeflow.google.GoogleService;
 import br.com.lifeflow.security.AuthUser;
 import br.com.lifeflow.security.SessionRevoker;
 import jakarta.servlet.http.HttpServletRequest;
@@ -24,9 +25,12 @@ public class UserDataController {
     private final UserDataService service;
     private final PasswordConfirmation confirmation;
     private final SessionRevoker sessions;
+    private final GoogleService google;
     private final Clock clock;
 
-    public UserDataController(UserDataService service, PasswordConfirmation confirmation, SessionRevoker sessions, Clock clock) {
+    public UserDataController(UserDataService service, PasswordConfirmation confirmation, SessionRevoker sessions,
+                              GoogleService google, Clock clock) {
+        this.google = google;
         this.service = service;
         this.confirmation = confirmation;
         this.sessions = sessions;
@@ -49,7 +53,9 @@ public class UserDataController {
     @PostMapping("/delete")
     public ResponseEntity<Void> delete(@AuthenticationPrincipal AuthUser user, @Valid @RequestBody DeleteRequest body,
                                        HttpServletRequest request, HttpServletResponse response) {
+        String googleToken = google.token(user.getId());
         String email = confirmation.guard(user.getId().toString(), "password", () -> service.delete(user.getId(), body.password()));
+        google.revoke(googleToken);
         sessions.revokeAll(email);
         new SecurityContextLogoutHandler().logout(request, response, null);
         return ResponseEntity.noContent().build();

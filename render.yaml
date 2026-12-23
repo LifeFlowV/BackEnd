@@ -23,3 +23,8 @@ services:
         sync: false
       - key: BREVO_API_KEY
         sync: false
+      # Google Agenda (opcional; precisa de APP_BASE_URL). Sem estas variáveis a função fica escondida.
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false

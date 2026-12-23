@@ -236,6 +236,55 @@ public class EventService {
         return toResponse(e, occurrence != null ? occurrence : e.getEventDate());
     }
 
+    // ---------- compromissos vindos de fora (Google Agenda) ----------
+    // Sem as regras de categoria e etiqueta da tela: o que já está no compromisso é preservado como está.
+
+    @Transactional
+    public UUID createExternal(UUID userId, ExternalEvent from, String notes) {
+        Event e = new Event(userId);
+        e.fill(from.title(), from.description(), from.date(), from.startTime(), from.endTime(), from.allDay(), from.location(), null, notes);
+        return events.saveAndFlush(e).getId();
+    }
+
+    /**
+     * Grava a versão de fora. Em uma série, a data alterada vira um evento avulso (como "somente esta").
+     * Devolve o id do compromisso que passou a representar essa data.
+     */
+    @Transactional
+    public UUID updateExternal(UUID userId, UUID id, LocalDate occurrence, ExternalEvent from) {
+        Event e = find(userId, id);
+        Event target = e;
+        if (e.getRecurrenceRuleId() != null) {
+            RecurrenceRule rule = recurrence.require(userId, e.getRecurrenceRuleId());
+            assertOccurrence(rule, occurrence);
+            recurrence.skip(rule, occurrence);
+            target = new Event(userId);
+            target.setTags(e.getTagIds());
+        }
+        target.fill(from.title(), from.description(), from.date(), from.startTime(), from.endTime(), from.allDay(), from.location(),
+                e.getCategoryId(), e.getNotes());
+        events.saveAndFlush(target);
+        if (target != e) {
+            Event single = target;
+            states.findByItemTypeAndItemIdAndOccurrenceDate(TYPE, id, occurrence).ifPresent(state -> {
+                single.setStatus(EventStatus.valueOf(state.getStatus()));
+                states.delete(state);
+            });
+            events.saveAndFlush(single);
+            plans.detached(userId, id, occurrence, single.getId());
+        }
+        return target.getId();
+    }
+
+    /** Apaga o que foi apagado fora. Quem tem custos planejados fica (devolve false): apagar levaria o planejamento junto. */
+    @Transactional
+    public boolean removeExternal(UUID userId, UUID id, LocalDate occurrence) {
+        Event e = find(userId, id);
+        if (plans.hasPlan(userId, id, e.getRecurrenceRuleId() == null ? null : occurrence)) return false;
+        delete(userId, id, e.getRecurrenceRuleId() == null ? null : Scope.THIS, occurrence);
+        return true;
+    }
+
     // ---------- internos ----------
 
     private void assertOccurrence(RecurrenceRule rule, LocalDate occurrence) {

@@ -27,6 +27,7 @@ import br.com.lifeflow.recurrence.OccurrenceState;
 import br.com.lifeflow.recurrence.OccurrenceStateRepository;
 import br.com.lifeflow.recurrence.RecurrenceRule;
 import br.com.lifeflow.recurrence.RecurrenceService;
+import br.com.lifeflow.goal.SavingsGoalEntryRepository;
 import br.com.lifeflow.transaction.FinancialTransaction;
 import br.com.lifeflow.transaction.FinancialTransactionRepository;
 import br.com.lifeflow.transaction.TransactionService;
@@ -57,6 +58,7 @@ public class EventPlanService {
     private final EventRepository events;
     private final EventCostItemRepository items;
     private final EventReserveEntryRepository reserves;
+    private final SavingsGoalEntryRepository goalEntries;
     private final CategoryRepository categories;
     private final FinancialTransactionRepository transactions;
     private final TransactionService transactionService;
@@ -71,7 +73,7 @@ public class EventPlanService {
     private final CardInvoiceRepository invoices;
     private final Clock clock;
 
-    public EventPlanService(EventRepository events, EventCostItemRepository items, EventReserveEntryRepository reserves,
+    public EventPlanService(EventRepository events, EventCostItemRepository items, EventReserveEntryRepository reserves, SavingsGoalEntryRepository goalEntries,
                             CategoryRepository categories, FinancialTransactionRepository transactions,
                             TransactionService transactionService, CardService cardService, CardPurchaseRepository purchases,
                             CardInstallmentRepository installments, CreditCardRepository cards, RecurrenceService recurrence,
@@ -80,6 +82,7 @@ public class EventPlanService {
         this.events = events;
         this.items = items;
         this.reserves = reserves;
+        this.goalEntries = goalEntries;
         this.categories = categories;
         this.transactions = transactions;
         this.transactionService = transactionService;
@@ -154,8 +157,9 @@ public class EventPlanService {
         BigDecimal balance = accounts.findByUserId(userId).stream().filter(a -> !a.isArchived()).map(balances::current)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal held = sum(summaries, PlanSummary::held);
-        return new PlansOverview(balance, held, heldInBills(summaries, itemsByKey, links, today), balance.subtract(held),
-                sum(summaries, PlanSummary::toReserve), summaries);
+        BigDecimal goalsSaved = goalEntries.totalSaved(userId);
+        return new PlansOverview(balance, held, heldInBills(summaries, itemsByKey, links, today), goalsSaved,
+                balance.subtract(held).subtract(goalsSaved), sum(summaries, PlanSummary::toReserve), summaries);
     }
 
     @Transactional

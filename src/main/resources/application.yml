@@ -56,6 +56,13 @@ lifeflow:
     from: ${MAIL_FROM:}
     from-name: ${MAIL_FROM_NAME:Cronograna}
     brevo-api-key: ${BREVO_API_KEY:}
+  google:                          # Google Agenda (opcional; precisa também de APP_BASE_URL)
+    client-id: ${GOOGLE_CLIENT_ID:}
+    client-secret: ${GOOGLE_CLIENT_SECRET:}
+    authorize-url: ${GOOGLE_AUTHORIZE_URL:https://accounts.google.com/o/oauth2/v2/auth}
+    token-url: ${GOOGLE_TOKEN_URL:https://oauth2.googleapis.com/token}
+    revoke-url: ${GOOGLE_REVOKE_URL:https://oauth2.googleapis.com/revoke}
+    api-url: ${GOOGLE_API_URL:https://www.googleapis.com/calendar/v3}
 
 springdoc:
   api-docs:

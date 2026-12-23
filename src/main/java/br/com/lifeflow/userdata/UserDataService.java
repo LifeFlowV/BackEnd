@@ -19,8 +19,11 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class UserDataService {
 
-    /** Não são dados da pessoa: só hashes de links de recuperação de senha. Apagados junto, mas fora da cópia. */
-    private static final Set<String> NOT_EXPORTED = Set.of("password_reset_token");
+    /**
+     * Segredos, não dados da pessoa: hashes de links de recuperação de senha e o token de acesso ao Google. Apagados
+     * junto, mas fora da cópia.
+     */
+    private static final Set<String> NOT_EXPORTED = Set.of("password_reset_token", "google_connection");
 
     /** Tabelas de ligação não têm user_id: saem na cópia pela etiqueta e são apagadas em cascata. */
     private static final List<String> TAG_LINKS = List.of("event_tag", "task_tag", "transaction_tag");
