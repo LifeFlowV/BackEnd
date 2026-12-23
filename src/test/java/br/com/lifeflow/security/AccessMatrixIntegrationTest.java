@@ -6,6 +6,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import br.com.lifeflow.AbstractIntegrationTest;
 import com.jayway.jsonpath.JsonPath;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.*;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
@@ -22,6 +23,8 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
  * outra pessoa entra na matriz sozinha; se ela tiver id no caminho e não estiver listada aqui, o teste falha.
  */
 class AccessMatrixIntegrationTest extends AbstractIntegrationTest {
+    // o mesmo "hoje" do servidor: o relógio do CI é UTC e já virou o dia entre 21h e 0h em São Paulo
+    private static final ZoneId ZONE = ZoneId.of("America/Sao_Paulo");
 
     private static final Set<String> PUBLIC = Set.of("POST /api/auth/register", "POST /api/auth/login",
             "POST /api/auth/password/forgot", "POST /api/auth/password/reset");
@@ -73,7 +76,7 @@ class AccessMatrixIntegrationTest extends AbstractIntegrationTest {
     void outraPessoaNaoLeNemAlteraNemUsaRegistrosAlheios() throws Exception {
         MockHttpSession a = newUserSession();
         MockHttpSession b = newUserSession();
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(ZONE);
         String day = today.toString();
         String month = day.substring(0, 7);
 
@@ -243,7 +246,7 @@ class AccessMatrixIntegrationTest extends AbstractIntegrationTest {
     }
 
     private static Map<String, Object> account(String name) {
-        return Map.of("name", name, "type", "CHECKING", "openingBalance", 1000, "openingDate", LocalDate.now().minusDays(30).toString());
+        return Map.of("name", name, "type", "CHECKING", "openingBalance", 1000, "openingDate", LocalDate.now(ZONE).minusDays(30).toString());
     }
 
     private static Map<String, Object> with(Map<String, Object> base, String key, Object value) {

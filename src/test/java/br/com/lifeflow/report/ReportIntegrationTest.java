@@ -7,14 +7,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import br.com.lifeflow.AbstractIntegrationTest;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.time.ZoneId;
 import java.util.HashMap;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpSession;
 
 class ReportIntegrationTest extends AbstractIntegrationTest {
+    // o mesmo "hoje" do servidor: o relógio do CI é UTC e já virou o dia entre 21h e 0h em São Paulo
+    private static final ZoneId ZONE = ZoneId.of("America/Sao_Paulo");
 
-    private final String today = LocalDate.now().toString();
+    private final String today = LocalDate.now(ZONE).toString();
 
     private String account(MockHttpSession s, String opening) throws Exception {
         return idOf(postAs(s, "/api/accounts", Map.of("name", "Conta", "type", "CHECKING", "openingBalance", opening, "openingDate", "2000-01-01")));
@@ -50,7 +53,7 @@ class ReportIntegrationTest extends AbstractIntegrationTest {
         postAs(s, "/api/purchases", compra).andExpect(status().isCreated());
         tx(s, "EXPENSE", "40.00", conta);
 
-        String from = today, to = LocalDate.now().plusDays(120).toString();
+        String from = today, to = LocalDate.now(ZONE).plusDays(120).toString();
         getAs(s, "/api/reports/financial?from=" + from + "&to=" + to).andExpect(jsonPath("$.totalExpense").value(340.00))
                 .andExpect(jsonPath("$.byCard[0].name").value("Cartão")).andExpect(jsonPath("$.byCard[0].amount").value(300.00));
 
@@ -64,8 +67,8 @@ class ReportIntegrationTest extends AbstractIntegrationTest {
         MockHttpSession s = newUserSession();
         String conta = account(s, "0.00");
         tx(s, "EXPENSE", "50.00", conta);
-        String amanha = LocalDate.now().plusDays(1).toString();
-        getAs(s, "/api/reports/financial?from=" + amanha + "&to=" + LocalDate.now().plusDays(10)).andExpect(jsonPath("$.totalExpense").value(0));
+        String amanha = LocalDate.now(ZONE).plusDays(1).toString();
+        getAs(s, "/api/reports/financial?from=" + amanha + "&to=" + LocalDate.now(ZONE).plusDays(10)).andExpect(jsonPath("$.totalExpense").value(0));
         getAs(s, "/api/reports/financial?from=" + today + "&to=" + today).andExpect(jsonPath("$.byCategory[0].name").value("Sem categoria"))
                 .andExpect(jsonPath("$.byPaymentMethod[0].name").value("Não informada"));
     }
@@ -75,7 +78,7 @@ class ReportIntegrationTest extends AbstractIntegrationTest {
         MockHttpSession s = newUserSession();
         Map<String, Object> debt = new HashMap<>();
         debt.put("name", "Empréstimo"); debt.put("creditor", "Banco"); debt.put("originalAmount", "600.00"); debt.put("installments", 3);
-        debt.put("contractDate", today); debt.put("firstDueDate", LocalDate.now().plusDays(3).toString());
+        debt.put("contractDate", today); debt.put("firstDueDate", LocalDate.now(ZONE).plusDays(3).toString());
         postAs(s, "/api/debts", debt).andExpect(status().isCreated());
         getAs(s, "/api/reports/obligations?months=6").andExpect(jsonPath("$.future", hasSize(6))).andExpect(jsonPath("$.debtsRemaining").value(600.00))
                 .andExpect(jsonPath("$.future[*].debts", hasItem(200.00))).andExpect(jsonPath("$.paidByMonth", hasSize(12)));
@@ -84,7 +87,7 @@ class ReportIntegrationTest extends AbstractIntegrationTest {
     @Test
     void produtividadeCalculaTaxaDeConclusaoEHorasPlanejadas() throws Exception {
         MockHttpSession s = newUserSession();
-        LocalDate d = LocalDate.now();
+        LocalDate d = LocalDate.now(ZONE);
         Map<String, Object> a = new HashMap<>(); a.put("title", "A"); a.put("date", d.toString()); a.put("startTime", "09:00"); a.put("endTime", "11:00");
         Map<String, Object> b = new HashMap<>(); b.put("title", "B"); b.put("date", d.toString());
         String idA = idOf(postAs(s, "/api/tasks", a));
@@ -102,6 +105,6 @@ class ReportIntegrationTest extends AbstractIntegrationTest {
         getAs(outro, "/api/reports/financial?from=" + today + "&to=" + today).andExpect(jsonPath("$.totalIncome").value(0));
         getAs(outro, "/api/dashboard").andExpect(jsonPath("$.consolidatedBalance").value(0)).andExpect(jsonPath("$.monthIncome").value(0));
         getAs(dono, "/api/reports/financial?from=" + today + "&to=2020-01-01").andExpect(status().isUnprocessableEntity());
-        getAs(dono, "/api/dashboard?month=" + YearMonth.now()).andExpect(status().isOk());
+        getAs(dono, "/api/dashboard?month=" + YearMonth.now(ZONE)).andExpect(status().isOk());
     }
 }
