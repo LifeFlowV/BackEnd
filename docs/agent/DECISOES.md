@@ -113,8 +113,8 @@ Também mudou: com conta a pagar vinculada, o "falta guardar" usa o valor real d
 **Contexto:** escolha de Alisson entre as funções grandes propostas.  
 **Opções:** guardar como transferência para uma conta separada, ou reserva virtual como a dos eventos.  
 **Decisão:** reserva virtual, com prazo opcional e quanto guardar por mês. O guardado sai do "livre até o fim do mês" e do "disponível".  
-**Consequências e riscos:** quem de fato move o dinheiro para uma poupança cadastrada no app continua com ele no saldo consolidado, e a meta o marca como não livre. Migração V21 (só tabelas novas, com RLS).  
-**Status:** em PR, aguarda revisão de Alisson.
+**Consequências e riscos:** quem de fato move o dinheiro para uma poupança cadastrada no app continua com ele no saldo consolidado, e a meta o marca como não livre. Migração V21 (só tabelas novas, com RLS). Meta com prazo aparece no Calendário nesse dia (pedido de Alisson); não vira lembrete nem vai para o Google Agenda, e meta sem prazo não aparece.  
+**Status:** publicada.
 
 ## D-014 — Sincronização com o Google Agenda
 **Data:** 2026-12-22  

@@ -10,6 +10,10 @@ import br.com.lifeflow.debt.domain.InstallmentStatus;
 import br.com.lifeflow.event.Event;
 import br.com.lifeflow.event.EventRepository;
 import br.com.lifeflow.event.EventStatus;
+import br.com.lifeflow.goal.SavingsGoal;
+import br.com.lifeflow.goal.SavingsGoalEntry;
+import br.com.lifeflow.goal.SavingsGoalEntryRepository;
+import br.com.lifeflow.goal.SavingsGoalRepository;
 import br.com.lifeflow.recurrence.OccurrenceState;
 import br.com.lifeflow.recurrence.OccurrenceStateRepository;
 import br.com.lifeflow.recurrence.RecurrenceService;
@@ -21,6 +25,7 @@ import br.com.lifeflow.transaction.FinancialTransaction;
 import br.com.lifeflow.transaction.FinancialTransactionRepository;
 import br.com.lifeflow.transaction.TransactionStatus;
 import br.com.lifeflow.transaction.TransactionType;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.*;
@@ -36,7 +41,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class CalendarService {
 
-    public static final Set<String> ALL_TYPES = Set.of("TASK", "EVENT", "BILL", "RECURRING_BILL", "DEBT_INSTALLMENT", "INVOICE_DUE");
+    public static final Set<String> ALL_TYPES = Set.of("TASK", "EVENT", "BILL", "RECURRING_BILL", "DEBT_INSTALLMENT", "INVOICE_DUE", "GOAL");
 
     private final TaskRepository tasks;
     private final EventRepository events;
@@ -47,11 +52,14 @@ public class CalendarService {
     private final DebtService debts;
     private final CardService cards;
     private final CategoryRepository categories;
+    private final SavingsGoalRepository goals;
+    private final SavingsGoalEntryRepository goalEntries;
     private final Clock clock;
 
     public CalendarService(TaskRepository tasks, EventRepository events, RecurrenceService recurrence, OccurrenceStateRepository states,
                            FinancialTransactionRepository txs, RecurringService recurring, DebtService debts, CardService cards,
-                           CategoryRepository categories, Clock clock) {
+                           CategoryRepository categories, SavingsGoalRepository goals, SavingsGoalEntryRepository goalEntries,
+                           Clock clock) {
         this.tasks = tasks;
         this.events = events;
         this.recurrence = recurrence;
@@ -61,6 +69,8 @@ public class CalendarService {
         this.debts = debts;
         this.cards = cards;
         this.categories = categories;
+        this.goals = goals;
+        this.goalEntries = goalEntries;
         this.clock = clock;
     }
 
@@ -74,9 +84,10 @@ public class CalendarService {
         List<CalendarItem> all = new ArrayList<>();
         all.addAll(taskItems(userId, from, to, today));
         all.addAll(eventItems(userId, from, to));
-        if (types == null || types.stream().anyMatch(t -> !t.equals("TASK") && !t.equals("EVENT"))) {
+        if (types == null || types.stream().anyMatch(t -> !t.equals("TASK") && !t.equals("EVENT") && !t.equals("GOAL"))) {
             all.addAll(financialItems(userId, from, to, today));
         }
+        if (types == null || types.isEmpty() || types.contains("GOAL")) all.addAll(goalItems(userId, from, to, today));
 
         Set<String> conflicts = ConflictDetector.conflictingIds(all.stream()
                 .filter(i -> (i.type().equals("TASK") || i.type().equals("EVENT")) && !i.allDay() && i.startTime() != null && i.endTime() != null)
@@ -179,6 +190,22 @@ public class CalendarService {
                 i.status() == InvoiceStatus.PAID ? i.total() : i.remaining(), "OUT", false, null, false, null, null, i.status() == InvoiceStatus.OVERDUE,
                 null, false)));
         return out;
+    }
+
+    // ---------- metas de economia ----------
+
+    /** A meta aparece no dia do prazo. Não é conta a pagar: fica fora dos totais (sem direção) e dos lembretes. */
+    private List<CalendarItem> goalItems(UUID userId, LocalDate from, LocalDate to, LocalDate today) {
+        List<SavingsGoal> due = goals.findByUserIdAndTargetDateBetween(userId, from, to);
+        if (due.isEmpty()) return List.of();
+        Map<UUID, BigDecimal> saved = goalEntries.findByUserIdOrderByEntryDateAscCreatedAtAsc(userId).stream()
+                .collect(Collectors.toMap(SavingsGoalEntry::getGoalId, SavingsGoalEntry::getAmount, BigDecimal::add));
+        return due.stream().map(g -> {
+            boolean reached = saved.getOrDefault(g.getId(), BigDecimal.ZERO).compareTo(g.getTargetAmount()) >= 0;
+            return new CalendarItem(itemKey("GOAL", g.getId(), null), "GOAL", g.getId(), "Meta: " + g.getName(), g.getTargetDate(), null, null, true,
+                    reached ? "DONE" : "PLANNED", reached, g.getTargetAmount(), null, false, null, false, null, null,
+                    !reached && g.getTargetDate().isBefore(today), null, false);
+        }).toList();
     }
 
     private Set<UUID> expand(UUID userId, UUID categoryId) {
