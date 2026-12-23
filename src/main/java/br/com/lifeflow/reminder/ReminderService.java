@@ -114,6 +114,7 @@ public class ReminderService {
         return switch (type) {
             case "EVENT" -> s.eventsEnabled() ? s.eventDays() : null;
             case "TASK" -> s.tasksEnabled() ? s.taskDays() : null;
+            case "GOAL" -> null;                                    // meta não vence como uma conta
             default -> s.billsEnabled() ? s.billDays() : null;
         };
     }

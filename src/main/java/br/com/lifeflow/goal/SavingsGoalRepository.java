@@ -1,6 +1,7 @@
 package br.com.lifeflow.goal;
 
 import jakarta.persistence.LockModeType;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -11,6 +12,8 @@ import org.springframework.data.repository.query.Param;
 
 public interface SavingsGoalRepository extends JpaRepository<SavingsGoal, UUID> {
     List<SavingsGoal> findByUserIdOrderByCreatedAtAsc(UUID userId);
+
+    List<SavingsGoal> findByUserIdAndTargetDateBetween(UUID userId, LocalDate from, LocalDate to);
 
     /** Serializa guardar e retirar: duas retiradas ao mesmo tempo não deixam o total negativo. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

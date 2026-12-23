@@ -74,6 +74,30 @@ class SavingsGoalIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void metaComPrazoApareceNoCalendarioENaoViraLembrete() throws Exception {
+        MockHttpSession s = newUserSession();
+        LocalDate date = today.plusDays(1);
+        String id = goal(s, "300.00", date);
+        goal(s, "50.00", null); // sem prazo não há dia onde mostrar
+        String range = "/api/calendar?from=" + today + "&to=" + today.plusDays(30);
+
+        getAs(s, range).andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].type").value("GOAL"))
+                .andExpect(jsonPath("$[0].sourceId").value(id))
+                .andExpect(jsonPath("$[0].title").value("Meta: Viagem"))
+                .andExpect(jsonPath("$[0].date").value(date.toString()))
+                .andExpect(jsonPath("$[0].amount").value(300.0))
+                .andExpect(jsonPath("$[0].status").value("PLANNED"))
+                .andExpect(jsonPath("$[0].editable").value(false));
+        getAs(s, range + "&types=GOAL").andExpect(jsonPath("$.length()").value(1));
+        getAs(s, range + "&types=EVENT,BILL").andExpect(jsonPath("$.length()").value(0));
+        getAs(s, "/api/reminders?ahead=7").andExpect(jsonPath("$.items.length()").value(0));
+
+        postAs(s, "/api/goals/" + id + "/entries", Map.of("amount", "300.00"));
+        getAs(s, range).andExpect(jsonPath("$[0].status").value("DONE")).andExpect(jsonPath("$[0].done").value(true));
+    }
+
+    @Test
     void recusaPrazoNoPassadoEValorInvalido() throws Exception {
         MockHttpSession s = newUserSession();
         postAs(s, "/api/goals", Map.of("name", "X", "targetAmount", 10, "targetDate", today.minusDays(1).toString()))
