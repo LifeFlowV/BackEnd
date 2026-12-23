@@ -22,9 +22,10 @@ server:
   port: 8080
   servlet:
     session:
-      timeout: 8h
+      timeout: 7d                 # login vale por 7 dias sem uso (D-015)
       cookie:
         name: LIFEFLOW_SESSION
+        max-age: 7d               # sem isto o navegador esquece o login ao ser fechado
         http-only: true
         same-site: lax
         secure: ${SESSION_COOKIE_SECURE:false}   # true em produção (HTTPS)

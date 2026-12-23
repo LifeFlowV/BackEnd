@@ -123,3 +123,11 @@ Também mudou: com conta a pagar vinculada, o "falta guardar" usa o valor real d
 **Decisão:** agenda principal, nos dois sentidos, sincronizando quando o app é usado (sem tarefa agendada nem notificações do Google). Migração V22 (só tabelas novas, com RLS).  
 **Consequências e riscos:** apagar em um lado apaga no outro. O escopo é sensível para o Google: sem a verificação do app, a tela de autorização mostra um aviso e há limite de 100 pessoas; em modo de teste o acesso vence a cada 7 dias.  
 **Status:** em PR, aguarda revisão de Alisson.
+
+## D-015 — Login mantido por 7 dias
+**Data:** 2026-12-22  
+**Contexto:** o login vencia depois de 8 horas sem uso; Alisson aprovou 7 dias antes do teste com usuários.  
+**Opções:** 7 dias contados do login, ou 7 dias sem uso (o prazo recomeça enquanto a pessoa usa o app).  
+**Decisão:** 7 dias sem uso. Sessão e cookie (`Max-Age`) de 7 dias; o cookie é reenviado a cada pedido logado. Junto: pedido sem login não cria mais sessão, e sessão gravada que não pode ser lida (depois de uma atualização) só pede login de novo.  
+**Consequências e riscos:** quem usa o app toda semana não precisa entrar de novo (não há prazo máximo). Num aparelho compartilhado ou perdido, o acesso continua por até 7 dias: sair, excluir a conta ou redefinir a senha encerra na hora, e trocar a senha encerra os outros aparelhos. Quem já estava logado passa ao novo prazo no próximo login.  
+**Status:** publicada com o PR desta mudança.
