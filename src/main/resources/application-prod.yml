@@ -3,6 +3,11 @@
 spring:
   jpa:
     show-sql: false
+  web:
+    error:
+      include-message: never
+      include-stacktrace: never
+      include-binding-errors: never
 
 server:
   forward-headers-strategy: framework   # respeita X-Forwarded-* do proxy (IP real, https)
@@ -10,10 +15,6 @@ server:
     session:
       cookie:
         secure: true
-  error:
-    include-message: never
-    include-stacktrace: never
-    include-binding-errors: never
 
 management:
   endpoint:

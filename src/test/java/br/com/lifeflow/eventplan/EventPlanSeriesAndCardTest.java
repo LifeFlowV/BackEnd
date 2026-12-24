@@ -85,7 +85,7 @@ class EventPlanSeriesAndCardTest extends AbstractIntegrationTest {
         String id = series(s);
         LocalDate second = FIRST.plusWeeks(1);
 
-        getAs(s, plan(id, null, "")).andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.errors.occurrence").exists());
+        getAs(s, plan(id, null, "")).andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.errors.occurrence").exists());
         getAs(s, plan(id, FIRST.plusDays(1), "")).andExpect(status().isNotFound());
 
         add(s, id, FIRST, "Aula", "40.00");
@@ -100,7 +100,7 @@ class EventPlanSeriesAndCardTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.items", hasSize(2))).andExpect(jsonPath("$.items[0].description").value("Aula"));
         assertMoney(copied, "$.estimated", "55");
         assertMoney(copied, "$.reserved", "0");
-        postAs(s, plan(id, second, "/copy"), null).andExpect(status().isUnprocessableEntity());
+        postAs(s, plan(id, second, "/copy"), null).andExpect(status().isUnprocessableContent());
 
         ResultActions overview = getAs(s, "/api/event-plans").andExpect(jsonPath("$.events", hasSize(2)))
                 .andExpect(jsonPath("$.events[0].occurrenceDate").value(FIRST.toString()));
@@ -161,7 +161,7 @@ class EventPlanSeriesAndCardTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.offSeries").value(true));
         assertMoney(gone, "$.held", "0");
         postAs(s, plan(id, FIRST.plusWeeks(1), "/items"), Map.of("description", "B", "amount", "1.00"))
-                .andExpect(status().isUnprocessableEntity());
+                .andExpect(status().isUnprocessableContent());
 
         String other = series(s);
         add(s, other, FIRST, "B", "10.00");
@@ -202,7 +202,7 @@ class EventPlanSeriesAndCardTest extends AbstractIntegrationTest {
 
         // Não dá para pagar duas vezes o mesmo item.
         postAs(s, plan(id, null, "/items/" + ticket + "/expense"), Map.of("accountId", account, "paid", true))
-                .andExpect(status().isUnprocessableEntity());
+                .andExpect(status().isUnprocessableContent());
 
         String invoice = JsonPath.<List<String>>read(body(getAs(s, "/api/credit-cards/" + card + "/purchases")),
                 "$[0].installments[*].invoiceId").get(0);
@@ -213,7 +213,7 @@ class EventPlanSeriesAndCardTest extends AbstractIntegrationTest {
         assertMoney(paid, "$.toReserve", "220");
 
         // Com parcela paga, o item só sai depois de desfazer o vínculo; a compra continua no cartão.
-        deleteAs(s, plan(id, null, "/items/" + ticket)).andExpect(status().isUnprocessableEntity());
+        deleteAs(s, plan(id, null, "/items/" + ticket)).andExpect(status().isUnprocessableContent());
         ResultActions unlinked = deleteAs(s, plan(id, null, "/items/" + ticket + "/card-purchase")).andExpect(status().isOk());
         assertMoney(unlinked, "$.paid", "0");
         getAs(s, "/api/credit-cards/" + card + "/purchases").andExpect(jsonPath("$", hasSize(1)));
@@ -231,8 +231,8 @@ class EventPlanSeriesAndCardTest extends AbstractIntegrationTest {
 
         postAs(s, plan(id, FIRST, "/items/" + first + "/card-purchase"), Map.of("purchaseId", purchase)).andExpect(status().isCreated());
         postAs(s, plan(id, FIRST, "/items/" + second + "/card-purchase"), Map.of("purchaseId", purchase))
-                .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.errors.purchaseId").exists());
-        postAs(s, plan(id, FIRST, "/items/" + second + "/card-purchase"), Map.of()).andExpect(status().isUnprocessableEntity());
+                .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.errors.purchaseId").exists());
+        postAs(s, plan(id, FIRST, "/items/" + second + "/card-purchase"), Map.of()).andExpect(status().isUnprocessableContent());
         getAs(s, "/api/credit-cards/" + card + "/purchases").andExpect(jsonPath("$", hasSize(1)));
 
         deleteAs(s, "/api/purchases/" + purchase).andExpect(status().isNoContent());

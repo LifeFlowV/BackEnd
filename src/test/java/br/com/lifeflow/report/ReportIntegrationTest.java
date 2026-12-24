@@ -104,7 +104,7 @@ class ReportIntegrationTest extends AbstractIntegrationTest {
         tx(dono, "INCOME", "999.00", account(dono, "0.00"));
         getAs(outro, "/api/reports/financial?from=" + today + "&to=" + today).andExpect(jsonPath("$.totalIncome").value(0));
         getAs(outro, "/api/dashboard").andExpect(jsonPath("$.consolidatedBalance").value(0)).andExpect(jsonPath("$.monthIncome").value(0));
-        getAs(dono, "/api/reports/financial?from=" + today + "&to=2020-01-01").andExpect(status().isUnprocessableEntity());
+        getAs(dono, "/api/reports/financial?from=" + today + "&to=2020-01-01").andExpect(status().isUnprocessableContent());
         getAs(dono, "/api/dashboard?month=" + YearMonth.now(ZONE)).andExpect(status().isOk());
     }
 }

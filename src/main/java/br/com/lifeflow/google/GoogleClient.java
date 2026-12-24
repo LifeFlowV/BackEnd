@@ -1,7 +1,7 @@
 package br.com.lifeflow.google;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import java.net.http.HttpClient;
 import java.time.Duration;
 import java.time.LocalDate;
@@ -97,15 +97,15 @@ class GoogleClient {
             JsonNode body = get(accessToken, uri);
             if (!body.has("items")) throw new GoogleException(0, "resposta sem eventos", null);
             body.path("items").forEach(item -> events.add(new RemoteEvent(item, zone)));
-            name = body.path("summary").asText(name);
-            page = body.path("nextPageToken").asText(null);
+            name = body.path("summary").asString(name);
+            page = body.path("nextPageToken").asString(null);
         } while (page != null);
         return new Listing(name, events);
     }
 
     /** Na agenda principal o nome é o próprio endereço da conta. */
     String accountEmail(String accessToken) {
-        return get(accessToken, endpoints.api() + EVENTS + "?maxResults=1").path("summary").asText(null);
+        return get(accessToken, endpoints.api() + EVENTS + "?maxResults=1").path("summary").asString(null);
     }
 
     /** Vazio quando o evento foi apagado. */
@@ -159,7 +159,7 @@ class GoogleClient {
     private Tokens tokens(MultiValueMap<String, String> form) {
         JsonNode body = call(() -> http.post().uri(endpoints.token()).contentType(MediaType.APPLICATION_FORM_URLENCODED)
                 .body(form).retrieve().body(JsonNode.class));
-        return new Tokens(body.path("access_token").asText(null), body.path("refresh_token").asText(null), body.path("scope").asText(""));
+        return new Tokens(body.path("access_token").asString(null), body.path("refresh_token").asString(null), body.path("scope").asString(""));
     }
 
     private <T> T call(Supplier<T> request) {
@@ -176,8 +176,8 @@ class GoogleClient {
     private String reason(String body) {
         try {
             JsonNode error = mapper.readTree(body).path("error");
-            if (error.isTextual()) return error.asText();
-            return error.path("errors").path(0).path("reason").asText(error.path("status").asText(""));
+            if (error.isString()) return error.asString();
+            return error.path("errors").path(0).path("reason").asString(error.path("status").asString(""));
         } catch (Exception e) {
             return "";
         }

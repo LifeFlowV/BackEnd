@@ -139,7 +139,7 @@ class StatementImportIntegrationTest extends AbstractIntegrationTest {
         postAs(s, "/api/imports", Map.of("accountId", conta, "entries", List.of(
                 create(line("ok", YESTERDAY, "-10.00", "Boa")),
                 create(line("ruim", TODAY.plusDays(2), "-10.00", "Futura")))))
-                .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.detail", containsString("Futura")));
+                .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.detail", containsString("Futura")));
         assertBalance(s, conta, 1000.00);
         getAs(s, "/api/transactions").andExpect(jsonPath("$.totalElements").value(0));
     }

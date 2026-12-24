@@ -90,7 +90,7 @@ class ReminderIntegrationTest extends AbstractIntegrationTest {
         Map<String, Object> invalid = new HashMap<>(prefs);
         invalid.put("billDays", 31);
         putAs(s, "/api/reminders/settings", invalid).andExpect(status().isBadRequest());
-        getAs(s, "/api/reminders?ahead=31").andExpect(status().isUnprocessableEntity());
+        getAs(s, "/api/reminders?ahead=31").andExpect(status().isUnprocessableContent());
     }
 
     @Test

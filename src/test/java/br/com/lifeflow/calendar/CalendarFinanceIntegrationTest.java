@@ -48,7 +48,7 @@ class CalendarFinanceIntegrationTest extends AbstractIntegrationTest {
         postAs(s, "/api/recurring/" + id + "/settle", Map.of("occurrence", ocorrencia.toString())).andExpect(status().isConflict());   // sem duplicidade
         getAs(s, "/api/calendar?from=" + ocorrencia + "&to=" + ocorrencia + "&types=RECURRING_BILL").andExpect(jsonPath("$[0].done").value(true));
         getAs(s, "/api/transactions").andExpect(jsonPath("$.totalElements").value(1));
-        postAs(s, "/api/recurring/" + id + "/settle", Map.of("occurrence", ocorrencia.plusDays(1).toString())).andExpect(status().isUnprocessableEntity());
+        postAs(s, "/api/recurring/" + id + "/settle", Map.of("occurrence", ocorrencia.plusDays(1).toString())).andExpect(status().isUnprocessableContent());
     }
 
     @Test
@@ -74,8 +74,8 @@ class CalendarFinanceIntegrationTest extends AbstractIntegrationTest {
     @Test
     void intervaloInvalidoERecusado() throws Exception {
         MockHttpSession s = newUserSession();
-        getAs(s, "/api/calendar?from=2026-10-10&to=2026-10-01").andExpect(status().isUnprocessableEntity());
-        getAs(s, "/api/calendar?from=2020-01-01&to=2026-01-01").andExpect(status().isUnprocessableEntity());
+        getAs(s, "/api/calendar?from=2026-10-10&to=2026-10-01").andExpect(status().isUnprocessableContent());
+        getAs(s, "/api/calendar?from=2020-01-01&to=2026-01-01").andExpect(status().isUnprocessableContent());
     }
 
     @Test

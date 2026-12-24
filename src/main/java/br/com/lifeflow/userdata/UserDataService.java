@@ -3,7 +3,7 @@ package br.com.lifeflow.userdata;
 import br.com.lifeflow.common.exception.BusinessRuleException;
 import br.com.lifeflow.user.User;
 import br.com.lifeflow.user.UserRepository;
-import com.fasterxml.jackson.databind.util.RawValue;
+import tools.jackson.databind.util.RawValue;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.*;

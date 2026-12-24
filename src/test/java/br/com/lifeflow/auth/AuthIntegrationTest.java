@@ -123,7 +123,7 @@ class AuthIntegrationTest extends AbstractIntegrationTest {
 
         mvc.perform(post("/api/auth/password").session(session).cookie(sessionCookie(session)).with(csrf()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"currentPassword\":\"errada123\",\"newPassword\":\"novaSenha2\"}"))
-                .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.errors.currentPassword").exists());
+                .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.errors.currentPassword").exists());
         mvc.perform(post("/api/auth/password").session(session).cookie(sessionCookie(session)).with(csrf()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"currentPassword\":\"senhaSegura1\",\"newPassword\":\"novaSenha2\"}")).andExpect(status().isNoContent());
         mvc.perform(post("/api/auth/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
@@ -179,7 +179,7 @@ class AuthIntegrationTest extends AbstractIntegrationTest {
     void adivinharASenhaAtualTemLimite() throws Exception {
         MockHttpSession session = newUserSession();
         java.util.Map<String, String> wrong = java.util.Map.of("currentPassword", "errada123", "newPassword", "novaSenha2");
-        for (int i = 0; i < 5; i++) postAs(session, "/api/auth/password", wrong).andExpect(status().isUnprocessableEntity());
+        for (int i = 0; i < 5; i++) postAs(session, "/api/auth/password", wrong).andExpect(status().isUnprocessableContent());
         postAs(session, "/api/auth/password", java.util.Map.of("currentPassword", "senhaSegura1", "newPassword", "novaSenha2"))
                 .andExpect(status().isTooManyRequests());
     }

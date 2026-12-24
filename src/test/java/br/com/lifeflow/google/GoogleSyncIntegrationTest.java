@@ -5,7 +5,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import br.com.lifeflow.AbstractIntegrationTest;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.node.ObjectNode;
 import com.jayway.jsonpath.JsonPath;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -104,7 +104,7 @@ class GoogleSyncIntegrationTest extends AbstractIntegrationTest {
         deleteAs(s, "/api/google/connection").andExpect(status().isNoContent());
         assertThat(GOOGLE.revoked).containsExactly("refresh-secreto");
         getAs(s, "/api/google/status").andExpect(jsonPath("$.connected").value(false));
-        postAs(s, "/api/google/sync", null).andExpect(status().isUnprocessableEntity());
+        postAs(s, "/api/google/sync", null).andExpect(status().isUnprocessableContent());
     }
 
     @Test
@@ -128,8 +128,8 @@ class GoogleSyncIntegrationTest extends AbstractIntegrationTest {
         sync(s).andExpect(jsonPath("$.imported").value(2)).andExpect(jsonPath("$.sent").value(2)).andExpect(jsonPath("$.pending").value(false));
 
         assertThat(GOOGLE.active()).hasSize(4);
-        assertThat(GOOGLE.titled("Dentista").path("start").path("dateTime").asText()).isEqualTo(soon + "T09:00:00-03:00");
-        assertThat(GOOGLE.titled("Feriado em casa").path("end").path("date").asText()).isEqualTo(soon.plusDays(1).toString());
+        assertThat(GOOGLE.titled("Dentista").path("start").path("dateTime").asString()).isEqualTo(soon + "T09:00:00-03:00");
+        assertThat(GOOGLE.titled("Feriado em casa").path("end").path("date").asString()).isEqualTo(soon.plusDays(1).toString());
         assertThat(appEvent(s, "Reunião")).containsEntry("startTime", "14:00:00").containsEntry("endTime", "15:30:00")
                 .containsEntry("location", "Sala 2");
         assertThat((String) appEvent(s, "Viagem").get("notes")).contains("vai até");
@@ -152,10 +152,10 @@ class GoogleSyncIntegrationTest extends AbstractIntegrationTest {
         meeting.put("summary", "Reunião geral");
         sync(s);
 
-        assertThat(meeting.path("start").path("dateTime").asText()).isEqualTo(soon + "T16:00:00-03:00");
-        assertThat(meeting.path("summary").asText()).isEqualTo("Reunião geral");
+        assertThat(meeting.path("start").path("dateTime").asString()).isEqualTo(soon + "T16:00:00-03:00");
+        assertThat(meeting.path("summary").asString()).isEqualTo("Reunião geral");
         // O que não mudou no app continua como o Google tinha.
-        assertThat(meeting.path("description").asText()).isEqualTo("<p>Pauta<br>Item 1</p>");
+        assertThat(meeting.path("description").asString()).isEqualTo("<p>Pauta<br>Item 1</p>");
         assertThat(appEvent(s, "Reunião geral")).containsEntry("startTime", "16:00:00");
         assertNothingChanges(s);
 
@@ -194,7 +194,7 @@ class GoogleSyncIntegrationTest extends AbstractIntegrationTest {
         sync(s);
         GOOGLE.listBroken = true;
 
-        postAs(s, "/api/google/sync", null).andExpect(status().isUnprocessableEntity());
+        postAs(s, "/api/google/sync", null).andExpect(status().isUnprocessableContent());
 
         assertThat(appEvents(s)).hasSize(1);
         getAs(s, "/api/google/status").andExpect(jsonPath("$.error").exists()).andExpect(jsonPath("$.needsReconnect").value(false));
@@ -205,7 +205,7 @@ class GoogleSyncIntegrationTest extends AbstractIntegrationTest {
         MockHttpSession s = connected();
         GOOGLE.accessExpired = true;
 
-        postAs(s, "/api/google/sync", null).andExpect(status().isUnprocessableEntity());
+        postAs(s, "/api/google/sync", null).andExpect(status().isUnprocessableContent());
 
         getAs(s, "/api/google/status").andExpect(jsonPath("$.connected").value(true)).andExpect(jsonPath("$.needsReconnect").value(true));
     }
@@ -233,7 +233,7 @@ class GoogleSyncIntegrationTest extends AbstractIntegrationTest {
     }
 
     private ObjectNode on(LocalDate date) {
-        return GOOGLE.active().stream().filter(e -> e.path("start").path("dateTime").asText().startsWith(date.toString()))
+        return GOOGLE.active().stream().filter(e -> e.path("start").path("dateTime").asString().startsWith(date.toString()))
                 .findFirst().orElseThrow();
     }
 
