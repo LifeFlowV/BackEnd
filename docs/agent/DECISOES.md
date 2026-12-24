@@ -140,3 +140,11 @@ Também mudou: com conta a pagar vinculada, o "falta guardar" usa o valor real d
 **Consequências e riscos:** contadores em memória (zeram quando o servidor reinicia). Depende de o Render entregar o CF-Connecting-IP (conferir depois de publicar); sem ele o limite por rede vale o mesmo que o por cliente. Quem estiver em aparelho novo durante um ataque vindo de várias redes ainda espera 15 minutos ou usa "Esqueci a senha". Os limites são ajustáveis em `lifeflow.*`.  
 **Status:** publicada em 23/12.  
 **Conferido em 24/12:** pelo site, a Vercel escreve o endereço da pessoa no X-Forwarded-For. No acesso direto ao Render, o CF-Connecting-IP vem da Cloudflare e não dá para inventar (pedido com um falso recebe 403), mas o X-Forwarded-For dá, então ali só o limite por rede é confiável. O cabeçalho `Forwarded` passou a ser ignorado. `GET /api/actuator/health` responde `X-Rede-Informada: sim` quando o CF-Connecting-IP chega. Fechar o resto exigiria um segredo entre Vercel e Render (não feito).
+
+## D-018 — Spring Boot 4.1
+**Data:** 2026-12-24  
+**Contexto:** o Spring Boot 3.5 não recebe correções gratuitas desde junho de 2026, e o 4.0 deixa de receber em 31/12/2026.  
+**Opções:** 4.1 (correções gratuitas até julho de 2027, quatro versões de correção) ou 4.2 (até dezembro de 2027, lançado em novembro de 2026 e com mudança na leitura dos cabeçalhos do proxy).  
+**Decisão:** 4.1.4. Passar para o 4.2 é uma troca pequena, a fazer antes de julho de 2027; nele, `server.forward-headers-strategy` dá lugar a `server.request.header.forwarded`.  
+**Consequências e riscos:** Jackson 3 configurado para escrever e ler o mesmo JSON de antes (`use-jackson2-defaults`). Os erros da API deixam de trazer `"type": "about:blank"`, e o título do erro 422 passa a ser "Unprocessable Content"; o site não usa nenhum dos dois. O cookie de sessão passou a ser declarado no código (`SessionCookieConfig`). Testado aqui: quem já estava logado continua logado depois da troca; numa volta à versão anterior, quem entrou na nova precisa entrar de novo.  
+**Status:** em PR, aguarda o ok de Alisson para publicar.
