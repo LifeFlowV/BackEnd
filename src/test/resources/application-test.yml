@@ -10,6 +10,7 @@ spring:
 lifeflow:
   signup:
     max-per-client-per-hour: 100000
+    max-per-client-per-day: 100000
     max-per-network-per-hour: 100000
     max-per-day: 100000
   security:

@@ -18,10 +18,12 @@ public class SignupLimit {
 
     public SignupLimit(Clock clock,
                        @Value("${lifeflow.signup.max-per-client-per-hour:15}") int perClient,
+                       @Value("${lifeflow.signup.max-per-client-per-day:30}") int perClientPerDay,
                        @Value("${lifeflow.signup.max-per-network-per-hour:60}") int perNetwork,
                        @Value("${lifeflow.signup.max-per-day:200}") int perDay) {
         this.limit = OriginLimit.with(clock)
                 .perClient(perClient, Duration.ofHours(1))
+                .perClient(perClientPerDay, Duration.ofDays(1))
                 .perNetwork(perNetwork, Duration.ofHours(1))
                 .total(perDay, Duration.ofDays(1))
                 .build();
