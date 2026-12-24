@@ -1,6 +1,7 @@
 package br.com.lifeflow.auth.reset;
 
-import br.com.lifeflow.auth.RequestLimiter;
+import br.com.lifeflow.auth.OriginLimit;
+import br.com.lifeflow.security.RequestOrigin;
 import br.com.lifeflow.auth.dto.ForgotPasswordRequest;
 import br.com.lifeflow.auth.dto.ResetPasswordRequest;
 import br.com.lifeflow.common.exception.ServiceUnavailableException;
@@ -22,12 +23,20 @@ import org.springframework.web.bind.annotation.*;
 public class PasswordResetController {
 
     private final PasswordResetService service;
-    private final RequestLimiter requestsByOrigin;
+    private final OriginLimit requests;
 
     public PasswordResetController(PasswordResetService service, Clock clock,
-                                   @Value("${lifeflow.password-reset.max-requests-per-origin-per-hour:20}") int maxPerOrigin) {
+                                   @Value("${lifeflow.password-reset.max-requests-per-origin-per-hour:5}") int perClientHour,
+                                   @Value("${lifeflow.password-reset.max-requests-per-origin-per-day:10}") int perClientDay,
+                                   @Value("${lifeflow.password-reset.max-requests-per-network-per-hour:20}") int perNetworkHour,
+                                   @Value("${lifeflow.password-reset.max-requests-per-network-per-day:30}") int perNetworkDay) {
         this.service = service;
-        this.requestsByOrigin = new RequestLimiter(maxPerOrigin, Duration.ofHours(1), clock);
+        this.requests = OriginLimit.with(clock)
+                .perClient(perClientHour, Duration.ofHours(1))
+                .perClient(perClientDay, Duration.ofDays(1))
+                .perNetwork(perNetworkHour, Duration.ofHours(1))
+                .perNetwork(perNetworkDay, Duration.ofDays(1))
+                .build();
     }
 
     /** Responde 202 exista ou não a conta. */
@@ -36,7 +45,7 @@ public class PasswordResetController {
         if (!service.isAvailable()) {
             throw new ServiceUnavailableException("A recuperação de senha por e-mail ainda não está ativada neste servidor.");
         }
-        long wait = requestsByOrigin.tryAcquire(request.getRemoteAddr());
+        long wait = requests.tryAcquire(RequestOrigin.of(request));
         if (wait > 0) {
             throw new TooManyRequestsException("Muitos pedidos. Aguarde um pouco e tente novamente.", wait);
         }

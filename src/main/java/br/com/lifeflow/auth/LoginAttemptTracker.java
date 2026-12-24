@@ -32,6 +32,10 @@ public class LoginAttemptTracker {
         return Math.max(0, Duration.between(clock.instant(), s.lockedUntil()).toSeconds() + 1);
     }
 
+    public long retryAfterIfLocked(String key) {
+        return isLocked(key) ? retryAfterSeconds(key) : 0;
+    }
+
     public void recordFailure(String key) {
         Instant now = clock.instant();
         if (states.size() > 10_000) {

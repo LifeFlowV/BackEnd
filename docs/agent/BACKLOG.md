@@ -35,5 +35,8 @@ Sugestões que dependem de decisão do Alisson; nada aqui foi implementado.
 | Publicar as entregas em PR (merge e deploy) | muda o site no ar; BackEnd antes do FrontEnd |
 | Ativar o e-mail de recuperação de senha (Brevo) | conta externa e variáveis no Render |
 | Política de privacidade e termos de uso | texto legal em nome de quem publica o app |
-| Confirmação de e-mail e limite no cadastro | depende do e-mail ativado |
+| Confirmação de e-mail no cadastro | muda o cadastro e usa a mesma cota do Brevo; os limites já foram feitos (D-016) |
+| Atualizar o Spring Boot 3.5 (sem correções gratuitas desde 2026-06) | mudança grande; planejada para depois do teste |
+| react-router 7 e zod 4 no FrontEnd | versões com mudanças incompatíveis; sem caminho de exploração visto no app |
+| Chave própria para assinar o APK; verificação do app no Google | guarda de chave, domínio e contas do Alisson |
 | LF-008 investimentos e LF-009 integração bancária | fora do escopo até decisão específica (D-003) |

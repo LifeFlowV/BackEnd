@@ -5,3 +5,14 @@ spring:
     url: ${TEST_DB_URL:jdbc:postgresql://localhost:5432/lifeflow_test}
     username: ${TEST_DB_USER:lifeflow}
     password: ${TEST_DB_PASSWORD:lifeflow_dev}
+
+# A suíte inteira cadastra centenas de contas do mesmo endereço; os limites têm testes próprios.
+lifeflow:
+  signup:
+    max-per-client-per-hour: 100000
+    max-per-client-per-day: 100000
+    max-per-network-per-hour: 100000
+    max-per-day: 100000
+  security:
+    max-failures-per-client: 100000
+    max-failures-per-network: 100000

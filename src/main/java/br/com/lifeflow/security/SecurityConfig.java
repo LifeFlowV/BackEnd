@@ -1,5 +1,8 @@
 package br.com.lifeflow.security;
 
+import java.time.Clock;
+import java.time.Duration;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
@@ -24,7 +27,8 @@ import org.springframework.session.web.http.CookieSerializer;
 public class SecurityConfig {
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, CookieSerializer sessionCookies) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http, CookieSerializer sessionCookies, Clock clock,
+            @Value("${lifeflow.security.session-max-days:90}") int sessionMaxDays) throws Exception {
         CookieCsrfTokenRepository csrfRepository = CookieCsrfTokenRepository.withHttpOnlyFalse();
         csrfRepository.setCookiePath("/");
         csrfRepository.setCookieCustomizer(c -> c.sameSite("Lax"));
@@ -34,7 +38,9 @@ public class SecurityConfig {
                 .csrfTokenRepository(csrfRepository)
                 .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler()))
             .addFilterAfter(new CsrfCookieFilter(), BasicAuthenticationFilter.class)
-            .addFilterAfter(new SessionCookieRenewalFilter(sessionCookies), SecurityContextHolderAwareRequestFilter.class)
+            // o prazo máximo vem antes: sessão vencida não tem o cookie renovado
+            .addFilterAfter(new SessionMaxAge(Duration.ofDays(sessionMaxDays), clock), SecurityContextHolderAwareRequestFilter.class)
+            .addFilterAfter(new SessionCookieRenewalFilter(sessionCookies), SessionMaxAge.class)
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
             // A API só responde 401: não há página para voltar, e guardar o pedido criaria sessão para quem não entrou.
             .requestCache(c -> c.requestCache(new NullRequestCache()))
