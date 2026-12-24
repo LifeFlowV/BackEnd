@@ -4,7 +4,7 @@ API REST do LifeFlow, desenvolvida com Java 21, Spring Boot, Spring Data JPA, Fl
 
 ## Execução local
 
-Requisitos: Java 21, Maven 3.9+, PostgreSQL 15+ e, para o site, Node.js 20+.
+Requisitos: Java 21, Maven 3.9+, PostgreSQL 15+ e, para o site, Node.js 22.12+.
 
 1. Crie o banco (uma vez): `psql -U postgres -f database/setup-local.sql`.
 2. Carregue as variáveis de `.env.example` (copie para `.env` e ajuste se precisar):
