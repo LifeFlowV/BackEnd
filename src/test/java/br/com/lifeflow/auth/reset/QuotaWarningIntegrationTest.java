@@ -24,6 +24,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
         "lifeflow.app.base-url=https://app.exemplo.test/",
         "lifeflow.mail.from=dono@exemplo.test",
         "lifeflow.password-reset.async=false",
+        "lifeflow.signup.confirm-email=false",   // cadastro direto; a confirmação tem os próprios testes
         "lifeflow.password-reset.max-per-day=5"
 })
 class QuotaWarningIntegrationTest extends AbstractIntegrationTest {

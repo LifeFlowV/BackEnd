@@ -31,6 +31,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 @TestPropertySource(properties = {
         "lifeflow.app.base-url=https://app.exemplo.test/",
         "lifeflow.password-reset.async=false",
+        "lifeflow.signup.confirm-email=false",   // cadastro direto; a confirmação tem os próprios testes
         "lifeflow.signup.max-per-client-per-hour=3",
         "lifeflow.signup.max-per-network-per-hour=6",
         "lifeflow.signup.max-per-day=100000",
