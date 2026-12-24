@@ -56,6 +56,9 @@ lifeflow:
     max-login-failures-per-network: 10  # por e-mail e rede (CF-Connecting-IP)
     max-failures-per-client: 30    # somando todos os e-mails
     max-failures-per-network: 200
+  signup:
+    confirm-email: ${SIGNUP_CONFIRM_EMAIL:true}   # só vale com envio de e-mail e APP_BASE_URL configurados
+    max-emails-per-day: 150        # cota própria; somada à da recuperação de senha (100) cabe nas 300/dia do Brevo
   app:
     base-url: ${APP_BASE_URL:}     # endereço do site, usado nos links enviados por e-mail
   mail:

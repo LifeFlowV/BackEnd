@@ -45,7 +45,7 @@ public class SecurityConfig {
             // A API só responde 401: não há página para voltar, e guardar o pedido criaria sessão para quem não entrou.
             .requestCache(c -> c.requestCache(new NullRequestCache()))
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/api/auth/register", "/api/auth/login").permitAll()
+                .requestMatchers("/api/auth/register", "/api/auth/register/confirm", "/api/auth/login").permitAll()
                 .requestMatchers("/api/auth/password/forgot", "/api/auth/password/reset").permitAll()
                 .requestMatchers("/api/actuator/health", "/api/actuator/health/**").permitAll()
                 .requestMatchers("/api/docs/**", "/api/swagger-ui/**", "/api/swagger-ui.html").permitAll()

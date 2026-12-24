@@ -26,7 +26,7 @@ class AccessMatrixIntegrationTest extends AbstractIntegrationTest {
     // o mesmo "hoje" do servidor: o relógio do CI é UTC e já virou o dia entre 21h e 0h em São Paulo
     private static final ZoneId ZONE = ZoneId.of("America/Sao_Paulo");
 
-    private static final Set<String> PUBLIC = Set.of("POST /api/auth/register", "POST /api/auth/login",
+    private static final Set<String> PUBLIC = Set.of("POST /api/auth/register", "POST /api/auth/register/confirm", "POST /api/auth/login",
             "POST /api/auth/password/forgot", "POST /api/auth/password/reset");
 
     @Autowired

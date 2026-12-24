@@ -30,6 +30,7 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 @TestPropertySource(properties = {
         "lifeflow.app.base-url=https://app.exemplo.test/",
         "lifeflow.password-reset.async=false",
+        "lifeflow.signup.confirm-email=false",   // cadastro direto; a confirmação tem os próprios testes
         "lifeflow.password-reset.max-requests-per-origin-per-hour=5",
         "lifeflow.password-reset.max-per-day=100000"
 })
