@@ -41,7 +41,13 @@ public class AuthService {
         if (users.existsByEmailIgnoreCase(email)) {
             throw new EmailAlreadyUsedException();
         }
-        User user = new User(email, passwordEncoder.encode(request.password()), request.name().trim());
+        return createAccount(email, passwordEncoder.encode(request.password()), request.name().trim());
+    }
+
+    /** Grava a conta e o que toda conta nova recebe. Quem chama já normalizou o e-mail e embaralhou a senha. */
+    @Transactional
+    public User createAccount(String email, String passwordHash, String name) {
+        User user = new User(email, passwordHash, name);
         User saved = users.saveAndFlush(user);
         categoryService.restoreDefaults(saved.getId());
         paymentMethodService.ensureDefaults(saved.getId());

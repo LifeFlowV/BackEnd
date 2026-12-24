@@ -1,6 +1,8 @@
 package br.com.lifeflow.auth;
 
 import br.com.lifeflow.auth.dto.ChangePasswordRequest;
+import br.com.lifeflow.auth.dto.ConfirmSignupRequest;
+import br.com.lifeflow.auth.signup.SignupConfirmationService;
 import br.com.lifeflow.auth.dto.LoginRequest;
 import br.com.lifeflow.security.SessionRevoker;
 import br.com.lifeflow.common.exception.TooManyRequestsException;
@@ -10,6 +12,7 @@ import br.com.lifeflow.auth.dto.UserResponse;
 import br.com.lifeflow.security.AuthUser;
 import br.com.lifeflow.security.RequestOrigin;
 import br.com.lifeflow.security.SessionMaxAge;
+import br.com.lifeflow.user.User;
 import br.com.lifeflow.user.UserRepository;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -40,12 +43,14 @@ public class AuthController {
     private final PasswordConfirmation confirmation;
     private final SignupLimit signups;
     private final KnownDevice devices;
+    private final SignupConfirmationService emailConfirmation;
     private final SecurityContextRepository contextRepository = new HttpSessionSecurityContextRepository();
     private final SecurityContextHolderStrategy holderStrategy = SecurityContextHolder.getContextHolderStrategy();
 
     public AuthController(AuthService authService, AuthenticationManager authenticationManager, UserRepository users,
                           LoginThrottle throttle, SessionRevoker sessions, PasswordConfirmation confirmation,
-                          SignupLimit signups, KnownDevice devices) {
+                          SignupLimit signups, KnownDevice devices, SignupConfirmationService emailConfirmation) {
+        this.emailConfirmation = emailConfirmation;
         this.signups = signups;
         this.devices = devices;
         this.throttle = throttle;
@@ -56,6 +61,10 @@ public class AuthController {
         this.users = users;
     }
 
+    /**
+     * Com envio de e-mail configurado, responde 202 (exista ou não a conta) e a conta só nasce em
+     * {@link #confirmRegistration}. Sem ele, cria a conta na hora e responde 201.
+     */
     @PostMapping("/register")
     public ResponseEntity<UserResponse> register(@Valid @RequestBody RegisterRequest body,
                                                  HttpServletRequest request, HttpServletResponse response) {
@@ -63,8 +72,24 @@ public class AuthController {
         if (wait > 0) {
             throw new TooManyRequestsException("Muitos cadastros seguidos a partir daqui. Aguarde um pouco e tente novamente.", wait);
         }
+        if (emailConfirmation.isRequired()) {
+            emailConfirmation.request(body);
+            return ResponseEntity.accepted().build();
+        }
         var user = authService.register(body);
-        startSession(user.getEmail(), body.password(), request, response);
+        return signIn(user, body.password(), request, response);
+    }
+
+    @PostMapping("/register/confirm")
+    public ResponseEntity<UserResponse> confirmRegistration(@Valid @RequestBody ConfirmSignupRequest body,
+                                                            HttpServletRequest request, HttpServletResponse response) {
+        var user = emailConfirmation.confirm(body.token(), body.password(), RequestOrigin.of(request));
+        return signIn(user, body.password(), request, response);
+    }
+
+    private ResponseEntity<UserResponse> signIn(User user, String password, HttpServletRequest request,
+                                                HttpServletResponse response) {
+        startSession(user.getEmail(), password, request, response);
         devices.issue(user, response);
         return ResponseEntity.status(HttpStatus.CREATED).body(UserResponse.from(user));
     }
