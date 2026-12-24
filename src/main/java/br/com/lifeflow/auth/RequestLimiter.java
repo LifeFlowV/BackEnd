@@ -21,6 +21,14 @@ public class RequestLimiter {
         this.clock = clock;
     }
 
+    /** Quantos segundos faltam para a chave ser liberada (0 se pode tentar). Não registra nada. */
+    public long waitFor(String key) {
+        Instant now = clock.instant();
+        Window current = windows.get(key);
+        if (current == null || !current.start().plus(window).isAfter(now) || current.count() < max) return 0;
+        return Math.max(1, Duration.between(now, current.start().plus(window)).toSeconds());
+    }
+
     /** Registra uma tentativa. Devolve 0 se permitida, ou quantos segundos faltam para liberar. */
     public long tryAcquire(String key) {
         Instant now = clock.instant();

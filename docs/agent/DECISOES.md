@@ -131,3 +131,11 @@ Também mudou: com conta a pagar vinculada, o "falta guardar" usa o valor real d
 **Decisão:** 7 dias sem uso. Sessão e cookie (`Max-Age`) de 7 dias; o cookie é reenviado a cada pedido logado. Junto: pedido sem login não cria mais sessão, e sessão gravada que não pode ser lida (depois de uma atualização) só pede login de novo.  
 **Consequências e riscos:** quem usa o app toda semana não precisa entrar de novo (não há prazo máximo). Num aparelho compartilhado ou perdido, o acesso continua por até 7 dias: sair, excluir a conta ou redefinir a senha encerra na hora, e trocar a senha encerra os outros aparelhos. Quem já estava logado passa ao novo prazo no próximo login.  
 **Status:** publicada com o PR desta mudança.
+
+## D-016 — Limites contra abuso e prazo máximo do login
+**Data:** 2026-12-23  
+**Contexto:** revisão de segurança antes de abrir o teste. Alisson aprovou as correções e escolheu o prazo máximo.  
+**Opções:** prazo de 30 ou 90 dias, ou sem prazo (D-015). Para o bloqueio de login: confiar no endereço do X-Forwarded-For (forjável) ou combinar cliente, rede (CF-Connecting-IP) e aparelho conhecido.  
+**Decisão:** login acaba 90 dias depois de entrar, mesmo com uso; botão "Sair de todos os aparelhos". Login: 5 erros por e-mail e cliente, 10 por e-mail e rede, 20 por conta, 30 por cliente e 200 por rede em 15 minutos; aparelho que já entrou (cookie `LIFEFLOW_DEVICE`, assinado com o hash da senha) conta à parte. Cadastro: 15 por hora por cliente, 60 por rede, 200 por dia no total. Recuperação de senha: por cliente 5/hora e 10/dia, por rede 20/hora e 30/dia, por conta 3/hora e 5/dia, 100/dia no total, com aviso ao remetente aos 80%. Envio de no máximo 64 KB (2 MB no extrato).  
+**Consequências e riscos:** contadores em memória (zeram quando o servidor reinicia). Depende de o Render entregar o CF-Connecting-IP (conferir depois de publicar); sem ele o limite por rede vale o mesmo que o por cliente. Quem estiver em aparelho novo durante um ataque vindo de várias redes ainda espera 15 minutos ou usa "Esqueci a senha". Os limites são ajustáveis em `lifeflow.*`.  
+**Status:** em PR, aguarda o ok de Alisson para publicar.

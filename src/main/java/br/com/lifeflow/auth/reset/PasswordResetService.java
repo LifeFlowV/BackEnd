@@ -51,6 +51,10 @@ public class PasswordResetService {
     private final Duration tokenTtl;
     private final int maxPerUserPerHour;
     private final int maxPerDay;
+    private final int maxPerUserPerDay;
+    /** Remetente dos e-mails, que é a caixa de quem cuida do app: recebe o aviso de cota perto do fim. */
+    private final String ownerEmail;
+    private volatile Instant lastQuotaWarning = Instant.MIN;
     private final SecureRandom random = new SecureRandom();
     /** Envio fora da requisição, para que o tempo de resposta não revele se o e-mail tem conta. */
     private final ExecutorService background;
@@ -61,7 +65,9 @@ public class PasswordResetService {
                                 @Value("${lifeflow.app.base-url:}") String baseUrl,
                                 @Value("${lifeflow.password-reset.token-minutes:30}") long tokenMinutes,
                                 @Value("${lifeflow.password-reset.max-per-user-per-hour:3}") int maxPerUserPerHour,
+                                @Value("${lifeflow.password-reset.max-per-user-per-day:5}") int maxPerUserPerDay,
                                 @Value("${lifeflow.password-reset.max-per-day:100}") int maxPerDay,
+                                @Value("${lifeflow.mail.from:}") String ownerEmail,
                                 @Value("${lifeflow.password-reset.async:true}") boolean async) {
         this.users = users;
         this.tokens = tokens;
@@ -75,6 +81,8 @@ public class PasswordResetService {
         this.tokenTtl = Duration.ofMinutes(tokenMinutes);
         this.maxPerUserPerHour = maxPerUserPerHour;
         this.maxPerDay = maxPerDay;
+        this.maxPerUserPerDay = maxPerUserPerDay;
+        this.ownerEmail = ownerEmail.trim();
         this.background = async
                 ? new ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS, new ArrayBlockingQueue<>(100))
                 : null;
@@ -105,10 +113,25 @@ public class PasswordResetService {
             if (issued == null) return;
             String link = baseUrl + "/redefinir-senha#token=" + issued.token();
             emailSender.send(issued.email(), "Redefinir sua senha do Cronograna", textBody(link), htmlBody(link));
+            warnOwnerIfQuotaIsEnding();
         } catch (RuntimeException e) {
             // Sem o token nem o link no log.
             log.error("Falha ao enviar o e-mail de recuperação de senha: {}", e.getClass().getSimpleName());
         }
+    }
+
+    /** Uma vez por dia, quando 80% da cota de e-mails foi usada. */
+    private void warnOwnerIfQuotaIsEnding() {
+        Instant now = clock.instant();
+        if (ownerEmail.isEmpty() || lastQuotaWarning.isAfter(now.minus(HISTORY))) return;
+        long sent = tokens.countByCreatedAtAfter(now.minus(HISTORY));
+        if (sent * 5 < maxPerDay * 4L) return;
+        lastQuotaWarning = now;
+        String text = "Cronograna: " + sent + " dos " + maxPerDay + " e-mails de recuperação de senha das últimas 24 horas "
+                + "já foram usados. Ao chegar ao limite, ninguém mais recebe o link até a cota voltar. "
+                + "Se você não esperava esse volume, pode ser abuso.";
+        log.warn(text);
+        emailSender.send(ownerEmail, "Cronograna: cota de e-mails perto do fim", text, "<p>" + HtmlUtils.htmlEscape(text) + "</p>");
     }
 
     private record Issued(String email, String token) { }
@@ -119,6 +142,7 @@ public class PasswordResetService {
         User user = users.findByEmailIgnoreCase(email).orElse(null);
         if (user == null) return null;
         if (tokens.countByUserIdAndCreatedAtAfter(user.getId(), now.minus(Duration.ofHours(1))) >= maxPerUserPerHour) return null;
+        if (tokens.countByUserIdAndCreatedAtAfter(user.getId(), now.minus(HISTORY)) >= maxPerUserPerDay) return null;
         if (tokens.countByCreatedAtAfter(now.minus(HISTORY)) >= maxPerDay) {
             log.warn("Limite diário de e-mails de recuperação atingido ({}).", maxPerDay);
             return null;

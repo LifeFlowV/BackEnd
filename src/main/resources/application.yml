@@ -50,6 +50,10 @@ lifeflow:
     max-login-failures: 5          # por e-mail e origem
     max-account-login-failures: 20 # por e-mail, somando todas as origens
     login-lock-minutes: 15
+    session-max-days: 90           # o login acaba depois disto, mesmo com uso (D-016)
+    max-login-failures-per-network: 10  # por e-mail e rede (CF-Connecting-IP)
+    max-failures-per-client: 30    # somando todos os e-mails
+    max-failures-per-network: 200
   app:
     base-url: ${APP_BASE_URL:}     # endereço do site, usado nos links enviados por e-mail
   mail:

@@ -58,3 +58,6 @@ Esta documentação não reinicia serviços, não faz deploy, não altera banco 
 O `Dockerfile` passou a extrair o jar, gravar um arquivo de classes (CDS) num treino sem banco e iniciar com `-XX:TieredStopAtLevel=1`. A variável `DB_INIT_FAIL_TIMEOUT` existe só para esse treino; não defina em produção.
 
 Medido em contêiner local com 512 MB e Postgres na mesma máquina (não é o Render): pronto em 110 s contra 265 s com 0,1 CPU, 8,5 s contra 26 s com 1 CPU e 6 s contra 13 s com 2 CPU. Ainda não medido em produção. Isso não impede o Render gratuito de dormir depois de 15 minutos sem acessos.
+
+## Segurança, 2026-12-23 (em PR)
+Correções de D-016. Local, PostgreSQL 16 descartável: `mvn verify` aprovado; 12 fluxos de navegador aprovados; ataques repetidos contra o servidor local (bloqueio de conta, cadastro em massa, cota de e-mails, envios de 19 MB com `-Xmx128m`) sem sucesso. Nada publicado nem testado em produção.
