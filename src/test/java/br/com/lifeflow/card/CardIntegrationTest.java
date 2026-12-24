@@ -73,9 +73,9 @@ class CardIntegrationTest extends AbstractIntegrationTest {
         String cartao = card(s, account(s, "1000.00"), "5000.00");
         postAs(s, "/api/purchases", purchase(cartao, "100.00", 1)).andExpect(status().isCreated());
         String fatura = json(getAs(s, "/api/invoices?cardId=" + cartao), "$[0].id");
-        postAs(s, "/api/invoices/" + fatura + "/payments", Map.of("amount", "100.01")).andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.errors.amount").exists());
+        postAs(s, "/api/invoices/" + fatura + "/payments", Map.of("amount", "100.01")).andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.errors.amount").exists());
         postAs(s, "/api/invoices/" + fatura + "/payments", Map.of("amount", "100.00")).andExpect(status().isCreated());
-        postAs(s, "/api/invoices/" + fatura + "/payments", Map.of("amount", "100.00")).andExpect(status().isUnprocessableEntity());
+        postAs(s, "/api/invoices/" + fatura + "/payments", Map.of("amount", "100.00")).andExpect(status().isUnprocessableContent());
     }
 
     @Test
@@ -102,7 +102,7 @@ class CardIntegrationTest extends AbstractIntegrationTest {
         String paga = idOf(postAs(s, "/api/purchases", purchase(cartao, "100.00", 1)));
         String fatura = json(getAs(s, "/api/invoices?cardId=" + cartao), "$[0].id");
         postAs(s, "/api/invoices/" + fatura + "/payments", Map.of("amount", "10.00")).andExpect(status().isCreated());
-        deleteAs(s, "/api/purchases/" + paga).andExpect(status().isUnprocessableEntity());
+        deleteAs(s, "/api/purchases/" + paga).andExpect(status().isUnprocessableContent());
     }
 
     @Test

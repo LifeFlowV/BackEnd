@@ -1,6 +1,6 @@
 package br.com.lifeflow.google;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -16,9 +16,9 @@ record RemoteEvent(JsonNode raw, ZoneId zone) {
 
     static final String APP_MARK = "cronograna";
 
-    String id() { return raw.path("id").asText(); }
+    String id() { return raw.path("id").asString(); }
 
-    boolean cancelled() { return "cancelled".equals(raw.path("status").asText()); }
+    boolean cancelled() { return "cancelled".equals(raw.path("status").asString()); }
 
     /** Criado por este app (e não um compromisso que já existia no Google). */
     boolean createdByApp() {
@@ -27,27 +27,27 @@ record RemoteEvent(JsonNode raw, ZoneId zone) {
 
     /** Local de trabalho não é compromisso; convite recusado a pessoa já tirou da agenda. */
     boolean importable() {
-        if (cancelled() || "workingLocation".equals(raw.path("eventType").asText())) return false;
+        if (cancelled() || "workingLocation".equals(raw.path("eventType").asString())) return false;
         for (JsonNode guest : raw.path("attendees")) {
-            if (guest.path("self").asBoolean() && "declined".equals(guest.path("responseStatus").asText())) return false;
+            if (guest.path("self").asBoolean() && "declined".equals(guest.path("responseStatus").asString())) return false;
         }
         return !raw.path("start").isMissingNode();
     }
 
     /** Convite de outra pessoa, aniversário e afins: o app lê, mas não altera nem apaga no Google. */
     boolean writable() {
-        String type = raw.path("eventType").asText("default");
+        String type = raw.path("eventType").asString("default");
         JsonNode organizer = raw.path("organizer");
         return "default".equals(type) && (organizer.isMissingNode() || organizer.path("self").asBoolean());
     }
 
     EventFields fields() {
-        String title = raw.path("summary").asText(null);
-        String description = plain(raw.path("description").asText(null));
-        String location = raw.path("location").asText(null);
+        String title = raw.path("summary").asString(null);
+        String description = plain(raw.path("description").asString(null));
+        String location = raw.path("location").asString(null);
         JsonNode start = raw.path("start");
         if (start.hasNonNull("date")) {
-            return new EventFields(title, description, LocalDate.parse(start.get("date").asText()), null, null, true, location);
+            return new EventFields(title, description, LocalDate.parse(start.get("date").asString()), null, null, true, location);
         }
         LocalDateTime from = local(start);
         LocalDateTime to = local(raw.path("end"));
@@ -67,8 +67,8 @@ record RemoteEvent(JsonNode raw, ZoneId zone) {
         LocalDate first;
         LocalDate last;
         if (start.hasNonNull("date")) {
-            first = LocalDate.parse(start.get("date").asText());
-            last = LocalDate.parse(raw.path("end").path("date").asText(first.plusDays(1).toString())).minusDays(1);
+            first = LocalDate.parse(start.get("date").asString());
+            last = LocalDate.parse(raw.path("end").path("date").asString(first.plusDays(1).toString())).minusDays(1);
         } else {
             first = local(start).toLocalDate();
             last = local(raw.path("end")).minusMinutes(1).toLocalDate();
@@ -89,7 +89,7 @@ record RemoteEvent(JsonNode raw, ZoneId zone) {
         for (String side : new String[] {"start", "end"}) {
             JsonNode node = raw.path(side);
             out.put(side, node.hasNonNull("date")
-                    ? day(LocalDate.parse(node.get("date").asText()).plusDays(days))
+                    ? day(LocalDate.parse(node.get("date").asString()).plusDays(days))
                     : moment(local(node).plusDays(days), zone));
         }
         return out;
@@ -126,7 +126,7 @@ record RemoteEvent(JsonNode raw, ZoneId zone) {
     }
 
     private LocalDateTime local(JsonNode node) {
-        return OffsetDateTime.parse(node.path("dateTime").asText()).atZoneSameInstant(zone).toLocalDateTime();
+        return OffsetDateTime.parse(node.path("dateTime").asString()).atZoneSameInstant(zone).toLocalDateTime();
     }
 
     /** A descrição do Google pode vir em HTML; o app mostra texto. */

@@ -124,7 +124,7 @@ class SignupConfirmationIntegrationTest extends AbstractIntegrationTest {
         String email = uniqueEmail();
         String token = requestToken(email, "senhaSegura1");
 
-        confirm(token, "outraSenha2").andExpect(status().isUnprocessableEntity())
+        confirm(token, "outraSenha2").andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.errors.password").exists());
         assertEquals(0, accounts(email));
 
@@ -137,10 +137,10 @@ class SignupConfirmationIntegrationTest extends AbstractIntegrationTest {
         String intruderToken = requestToken(email, "senhaDoIntruso1");
         String ownerToken = requestToken(email, "senhaDaDona1");
 
-        confirm(intruderToken, "senhaDaDona1").andExpect(status().isUnprocessableEntity());
+        confirm(intruderToken, "senhaDaDona1").andExpect(status().isUnprocessableContent());
         confirm(ownerToken, "senhaDaDona1").andExpect(status().isCreated());
 
-        confirm(intruderToken, "senhaDoIntruso1").andExpect(status().isUnprocessableEntity());
+        confirm(intruderToken, "senhaDoIntruso1").andExpect(status().isUnprocessableContent());
         login(email, "senhaDoIntruso1").andExpect(status().isUnauthorized());
         assertEquals(1, accounts(email));
     }
@@ -151,7 +151,7 @@ class SignupConfirmationIntegrationTest extends AbstractIntegrationTest {
 
         confirm(token, "senhaSegura1").andExpect(status().isCreated());
 
-        confirm(token, "senhaSegura1").andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.detail").exists());
+        confirm(token, "senhaSegura1").andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.detail").exists());
     }
 
     @Test
@@ -160,7 +160,7 @@ class SignupConfirmationIntegrationTest extends AbstractIntegrationTest {
         String token = requestToken(email, "senhaSegura1");
         jdbc.update("update pending_signup set expires_at = now() - interval '1 minute' where email = ?", email);
 
-        confirm(token, "senhaSegura1").andExpect(status().isUnprocessableEntity());
+        confirm(token, "senhaSegura1").andExpect(status().isUnprocessableContent());
         assertEquals(0, accounts(email));
     }
 
@@ -216,7 +216,7 @@ class SignupConfirmationIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void confirmacaoTemLimiteDeTentativasPorOrigem() throws Exception {
-        for (int i = 0; i < 10; i++) confirm("token-que-nao-existe", "senhaSegura1").andExpect(status().isUnprocessableEntity());
+        for (int i = 0; i < 10; i++) confirm("token-que-nao-existe", "senhaSegura1").andExpect(status().isUnprocessableContent());
 
         confirm("token-que-nao-existe", "senhaSegura1").andExpect(status().isTooManyRequests());
     }

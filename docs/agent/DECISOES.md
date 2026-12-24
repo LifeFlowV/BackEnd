@@ -148,3 +148,11 @@ Também mudou: com conta a pagar vinculada, o "falta guardar" usa o valor real d
 **Decisão:** o pedido de cadastro fica em `pending_signup` (V24) e a conta nasce quando a pessoa abre o link e digita a senha do cadastro (sem a senha, quem recebesse um cadastro feito por outra pessoa poderia ativar uma conta com a senha dela). A resposta é a mesma para e-mail novo ou já cadastrado; quem já tem conta recebe um aviso com os caminhos para entrar. Link de 24 horas e uso único; 3 mensagens por hora e 5 por dia por endereço, 150 por dia no total (a recuperação de senha mantém os 100 dela). Vale só com envio de e-mail e `APP_BASE_URL` configurados; `SIGNUP_CONFIRM_EMAIL=false` volta ao cadastro direto. Contas existentes não mudam.  
 **Consequências e riscos:** se o envio de e-mail falhar (chave do Brevo vencida, por exemplo), ninguém novo consegue se cadastrar até corrigir ou desligar a confirmação. Publicar o site antes do servidor: o site novo funciona com o servidor antigo, o contrário não.  
 **Status:** em PR.
+
+## D-018 — Spring Boot 4.1
+**Data:** 2026-12-24  
+**Contexto:** o Spring Boot 3.5 não recebe correções gratuitas desde junho de 2026, e o 4.0 deixa de receber em 31/12/2026.  
+**Opções:** 4.1 (correções gratuitas até julho de 2027, quatro versões de correção) ou 4.2 (até dezembro de 2027, lançado em novembro de 2026 e com mudança na leitura dos cabeçalhos do proxy).  
+**Decisão:** 4.1.4. Passar para o 4.2 é uma troca pequena, a fazer antes de julho de 2027; nele, `server.forward-headers-strategy` dá lugar a `server.request.header.forwarded`.  
+**Consequências e riscos:** Jackson 3 configurado para escrever e ler o mesmo JSON de antes (`use-jackson2-defaults`). Os erros da API deixam de trazer `"type": "about:blank"`, e o título do erro 422 passa a ser "Unprocessable Content"; o site não usa nenhum dos dois. O cookie de sessão passou a ser declarado no código (`SessionCookieConfig`). Testado aqui: quem já estava logado continua logado depois da troca; numa volta à versão anterior, quem entrou na nova precisa entrar de novo.  
+**Status:** em PR, aguarda o ok de Alisson para publicar.

@@ -53,7 +53,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(BusinessRuleException.class)
     ProblemDetail businessRule(BusinessRuleException ex) {
-        return withField(HttpStatus.UNPROCESSABLE_ENTITY, ex.getMessage(), ex.getField());
+        return withField(HttpStatus.UNPROCESSABLE_CONTENT, ex.getMessage(), ex.getField());
     }
 
     @ExceptionHandler(ConflictException.class)

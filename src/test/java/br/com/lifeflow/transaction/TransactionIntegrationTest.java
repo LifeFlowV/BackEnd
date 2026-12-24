@@ -66,7 +66,7 @@ class TransactionIntegrationTest extends AbstractIntegrationTest {
         MockHttpSession s = newUserSession();
         String a = newAccount(s, "A", "10.00");
         postAs(s, "/api/transfers", Map.of("fromAccountId", a, "toAccountId", a, "amount", "1.00"))
-                .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.errors.toAccountId").exists());
+                .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.errors.toAccountId").exists());
     }
 
     @Test
@@ -79,7 +79,7 @@ class TransactionIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.reversalOfId").value(id));
         assertBalance(s, conta, 100.00, 100.00);
         getAs(s, "/api/transactions/summary").andExpect(jsonPath("$.income").value(0)).andExpect(jsonPath("$.expense").value(0));
-        postAs(s, "/api/transactions/" + id + "/reverse", null).andExpect(status().isUnprocessableEntity());   // não estorna duas vezes
+        postAs(s, "/api/transactions/" + id + "/reverse", null).andExpect(status().isUnprocessableContent());   // não estorna duas vezes
     }
 
     @Test
@@ -101,7 +101,7 @@ class TransactionIntegrationTest extends AbstractIntegrationTest {
         String conta = newAccount(s, "Principal", "0.00");
         String liquidada = idOf(postAs(s, "/api/transactions", tx("EXPENSE", "Pago", "10.00", conta, true)));
         String planejada = idOf(postAs(s, "/api/transactions", tx("EXPENSE", "A pagar", "10.00", conta, false)));
-        deleteAs(s, "/api/transactions/" + liquidada).andExpect(status().isUnprocessableEntity());
+        deleteAs(s, "/api/transactions/" + liquidada).andExpect(status().isUnprocessableContent());
         deleteAs(s, "/api/transactions/" + planejada).andExpect(status().isNoContent());
     }
 
@@ -121,7 +121,7 @@ class TransactionIntegrationTest extends AbstractIntegrationTest {
         String conta = newAccount(s, "Principal", "0.00");
         Map<String, Object> receitaEmCategoriaDeDespesa = tx("INCOME", "X", "10.00", conta, true);
         receitaEmCategoriaDeDespesa.put("categoryId", categoryId(s, "Moradia"));
-        postAs(s, "/api/transactions", receitaEmCategoriaDeDespesa).andExpect(status().isUnprocessableEntity())
+        postAs(s, "/api/transactions", receitaEmCategoriaDeDespesa).andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.errors.categoryId").exists());
     }
 
@@ -132,7 +132,7 @@ class TransactionIntegrationTest extends AbstractIntegrationTest {
         String cartao = json(getAs(s, "/api/payment-methods"), "$[?(@.kind=='CREDIT_CARD')].id").replaceAll("[\\[\\]\"]", "");
         Map<String, Object> body = tx("EXPENSE", "Compra", "10.00", conta, true);
         body.put("paymentMethodId", cartao);
-        postAs(s, "/api/transactions", body).andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.errors.paymentMethodId").exists());
+        postAs(s, "/api/transactions", body).andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.errors.paymentMethodId").exists());
     }
 
     @Test
@@ -141,10 +141,10 @@ class TransactionIntegrationTest extends AbstractIntegrationTest {
         String conta = newAccount(s, "Principal", "0.00");
         Map<String, Object> futura = tx("EXPENSE", "Futura", "10.00", conta, true);
         futura.put("settledDate", LocalDate.now().plusDays(3).toString());
-        postAs(s, "/api/transactions", futura).andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.errors.settledDate").exists());
+        postAs(s, "/api/transactions", futura).andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.errors.settledDate").exists());
         Map<String, Object> antiga = tx("EXPENSE", "Antiga", "10.00", conta, true);
         antiga.put("settledDate", "1999-12-31");
-        postAs(s, "/api/transactions", antiga).andExpect(status().isUnprocessableEntity());
+        postAs(s, "/api/transactions", antiga).andExpect(status().isUnprocessableContent());
     }
 
     @Test
@@ -160,7 +160,7 @@ class TransactionIntegrationTest extends AbstractIntegrationTest {
         MockHttpSession s = newUserSession();
         String conta = newAccount(s, "Velha", "0.00");
         postAs(s, "/api/accounts/" + conta + "/archive", null).andExpect(status().isOk());
-        postAs(s, "/api/transactions", tx("EXPENSE", "X", "1.00", conta, true)).andExpect(status().isUnprocessableEntity());
+        postAs(s, "/api/transactions", tx("EXPENSE", "X", "1.00", conta, true)).andExpect(status().isUnprocessableContent());
     }
 
     @Test

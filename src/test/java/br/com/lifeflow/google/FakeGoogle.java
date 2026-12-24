@@ -1,8 +1,8 @@
 package br.com.lifeflow.google;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
@@ -81,11 +81,11 @@ class FakeGoogle {
     }
 
     List<ObjectNode> active() {
-        return events.values().stream().filter(e -> !"cancelled".equals(e.path("status").asText())).toList();
+        return events.values().stream().filter(e -> !"cancelled".equals(e.path("status").asString())).toList();
     }
 
     ObjectNode titled(String summary) {
-        return active().stream().filter(e -> summary.equals(e.path("summary").asText())).findFirst()
+        return active().stream().filter(e -> summary.equals(e.path("summary").asString())).findFirst()
                 .orElseThrow(() -> new AssertionError("Sem evento no Google: " + summary));
     }
 
@@ -139,12 +139,12 @@ class FakeGoogle {
 
     private static LocalDate day(JsonNode event) {
         JsonNode start = event.path("start");
-        return start.has("date") ? LocalDate.parse(start.get("date").asText())
-                : OffsetDateTime.parse(start.get("dateTime").asText()).atZoneSameInstant(ZONE).toLocalDate();
+        return start.has("date") ? LocalDate.parse(start.get("date").asString())
+                : OffsetDateTime.parse(start.get("dateTime").asString()).atZoneSameInstant(ZONE).toLocalDate();
     }
 
     private void insert(HttpExchange x, ObjectNode event) throws IOException {
-        String id = event.path("id").asText();
+        String id = event.path("id").asString();
         if (!id.matches("[a-v0-9]{5,1024}")) {
             reply(x, 400, "{}");
         } else if (events.containsKey(id)) {
@@ -166,7 +166,7 @@ class FakeGoogle {
         } else if (method.equals("GET")) {
             reply(x, 200, event.toString());
         } else if (method.equals("DELETE")) {
-            if ("cancelled".equals(event.path("status").asText())) {
+            if ("cancelled".equals(event.path("status").asString())) {
                 reply(x, 410, "{}");
                 return;
             }
@@ -195,7 +195,7 @@ class FakeGoogle {
     private static void offsets(ObjectNode event) {
         for (String side : new String[] {"start", "end"}) {
             if (event.path(side).has("dateTime")) {
-                String value = event.path(side).get("dateTime").asText();
+                String value = event.path(side).get("dateTime").asString();
                 if (value.length() == 19) ((ObjectNode) event.get(side)).put("dateTime", value + "-03:00");
             }
         }

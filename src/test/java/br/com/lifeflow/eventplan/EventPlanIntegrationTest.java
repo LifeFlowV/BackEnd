@@ -89,7 +89,7 @@ class EventPlanIntegrationTest extends AbstractIntegrationTest {
         assertMoney(overview, "$.available", "950");
         assertMoney(overview, "$.totalToReserve", "160");
 
-        postAs(s, plan(id) + "/reserves", Map.of("amount", "-60.00")).andExpect(status().isUnprocessableEntity())
+        postAs(s, plan(id) + "/reserves", Map.of("amount", "-60.00")).andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.errors.amount").exists());
         ResultActions released = postAs(s, plan(id) + "/reserves", Map.of("amount", "-20.00")).andExpect(status().isCreated());
         assertMoney(released, "$.reserved", "30");
@@ -116,9 +116,9 @@ class EventPlanIntegrationTest extends AbstractIntegrationTest {
 
         // Segundo registro, exclusão do item pago e troca de grupo são recusados.
         postAs(s, plan(id) + "/items/" + hotel + "/expense", Map.of("accountId", account, "paid", true))
-                .andExpect(status().isUnprocessableEntity());
-        deleteAs(s, plan(id) + "/items/" + hotel).andExpect(status().isUnprocessableEntity());
-        putAs(s, plan(id) + "/items/" + hotel, item("Hospedagem", "300.00", "Onde ficar")).andExpect(status().isUnprocessableEntity());
+                .andExpect(status().isUnprocessableContent());
+        deleteAs(s, plan(id) + "/items/" + hotel).andExpect(status().isUnprocessableContent());
+        putAs(s, plan(id) + "/items/" + hotel, item("Hospedagem", "300.00", "Onde ficar")).andExpect(status().isUnprocessableContent());
 
         // Estornar a despesa devolve o item para "em aberto".
         String tx = JsonPath.<List<String>>read(paid.andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8),
@@ -237,7 +237,7 @@ class EventPlanIntegrationTest extends AbstractIntegrationTest {
         ResultActions overview = getAs(s, "/api/event-plans");
         assertMoney(overview, "$.totalHeld", "0");
         assertMoney(overview, "$.totalToReserve", "0");
-        postAs(s, plan(id) + "/reserves", Map.of("amount", "10.00")).andExpect(status().isUnprocessableEntity());
+        postAs(s, plan(id) + "/reserves", Map.of("amount", "10.00")).andExpect(status().isUnprocessableContent());
     }
 
     @Test
@@ -267,7 +267,7 @@ class EventPlanIntegrationTest extends AbstractIntegrationTest {
         String income = json(getAs(s, "/api/categories"), "$[?(@.name=='Renda')].id").replaceAll("[\\[\\]\"]", "");
         Map<String, Object> bad = item("x", "1.00", null);
         bad.put("categoryId", income);
-        postAs(s, plan(id) + "/items", bad).andExpect(status().isUnprocessableEntity());
+        postAs(s, plan(id) + "/items", bad).andExpect(status().isUnprocessableContent());
     }
 
     @Test

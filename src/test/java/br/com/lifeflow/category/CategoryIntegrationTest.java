@@ -37,7 +37,7 @@ class CategoryIntegrationTest extends AbstractIntegrationTest {
         MockHttpSession s = newUserSession();
         String filha = idOf(postAs(s, "/api/categories", Map.of("name", "Pet", "parentId", moradiaId(s))));
         postAs(s, "/api/categories", Map.of("name", "Ração", "parentId", filha))
-                .andExpect(status().isUnprocessableEntity())
+                .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.errors.parentId").exists());
     }
 
@@ -53,7 +53,7 @@ class CategoryIntegrationTest extends AbstractIntegrationTest {
     @Test
     void categoriaPrincipalSemTipoRetorna422() throws Exception {
         MockHttpSession s = newUserSession();
-        postAs(s, "/api/categories", Map.of("name", "Sem tipo")).andExpect(status().isUnprocessableEntity())
+        postAs(s, "/api/categories", Map.of("name", "Sem tipo")).andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.errors.type").exists());
     }
 
@@ -71,7 +71,7 @@ class CategoryIntegrationTest extends AbstractIntegrationTest {
     @Test
     void naoExcluiCategoriaComSubcategoriasMasExcluiAFolha() throws Exception {
         MockHttpSession s = newUserSession();
-        deleteAs(s, "/api/categories/" + moradiaId(s)).andExpect(status().isUnprocessableEntity());
+        deleteAs(s, "/api/categories/" + moradiaId(s)).andExpect(status().isUnprocessableContent());
         String folha = idOf(postAs(s, "/api/categories", Map.of("name", "Pet", "parentId", moradiaId(s))));
         deleteAs(s, "/api/categories/" + folha).andExpect(status().isNoContent());
         getAs(s, "/api/categories/" + folha).andExpect(status().isNotFound());

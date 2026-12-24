@@ -123,8 +123,8 @@ class PasswordResetIntegrationTest extends AbstractIntegrationTest {
 
         reset(second, "outraSenha2").andExpect(status().isNoContent());
 
-        reset(second, "maisUma333").andExpect(status().isUnprocessableEntity());
-        reset(first, "maisUma333").andExpect(status().isUnprocessableEntity());
+        reset(second, "maisUma333").andExpect(status().isUnprocessableContent());
+        reset(first, "maisUma333").andExpect(status().isUnprocessableContent());
         login(email, "outraSenha2").andExpect(status().isOk());
     }
 
@@ -136,9 +136,9 @@ class PasswordResetIntegrationTest extends AbstractIntegrationTest {
         jdbc.update("update password_reset_token set expires_at = now() - interval '1 minute' "
                 + "where user_id = (select id from app_user where email = ?)", email);
 
-        reset(token, "outraSenha2").andExpect(status().isUnprocessableEntity())
+        reset(token, "outraSenha2").andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.detail").value("Este link é inválido ou expirou. Peça um novo."));
-        reset("token-inventado", "outraSenha2").andExpect(status().isUnprocessableEntity());
+        reset("token-inventado", "outraSenha2").andExpect(status().isUnprocessableContent());
         login(email, "senhaSegura1").andExpect(status().isOk());
     }
 
@@ -221,7 +221,7 @@ class PasswordResetIntegrationTest extends AbstractIntegrationTest {
         postAs(session, "/api/auth/password", Map.of("currentPassword", "senhaSegura1", "newPassword", "outraSenha2"))
                 .andExpect(status().isNoContent());
 
-        reset(token, "maisUma333").andExpect(status().isUnprocessableEntity());
+        reset(token, "maisUma333").andExpect(status().isUnprocessableContent());
     }
 
     @Test

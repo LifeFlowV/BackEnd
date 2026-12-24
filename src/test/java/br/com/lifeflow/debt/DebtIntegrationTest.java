@@ -69,10 +69,10 @@ class DebtIntegrationTest extends AbstractIntegrationTest {
         String dividaId = idOf(postAs(s, "/api/debts", debt("100.00", 1, null)));
         String parcela = firstInstallment(s, dividaId);
         postAs(s, "/api/debts/installments/" + parcela + "/payments", Map.of("accountId", conta, "amount", "100.01"))
-                .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.errors.amount").exists());
+                .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.errors.amount").exists());
         postAs(s, "/api/debts/installments/" + parcela + "/payments", Map.of("accountId", conta, "amount", "100.00")).andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value("PAID"));
-        postAs(s, "/api/debts/installments/" + parcela + "/payments", Map.of("accountId", conta, "amount", "1.00")).andExpect(status().isUnprocessableEntity());
+        postAs(s, "/api/debts/installments/" + parcela + "/payments", Map.of("accountId", conta, "amount", "1.00")).andExpect(status().isUnprocessableContent());
     }
 
     @Test
@@ -123,7 +123,7 @@ class DebtIntegrationTest extends AbstractIntegrationTest {
         deleteAs(s, "/api/debts/" + livre).andExpect(status().isNoContent());
         String paga = idOf(postAs(s, "/api/debts", debt("100.00", 1, null)));
         postAs(s, "/api/debts/installments/" + firstInstallment(s, paga) + "/payments", Map.of("accountId", conta, "amount", "10.00")).andExpect(status().isCreated());
-        deleteAs(s, "/api/debts/" + paga).andExpect(status().isUnprocessableEntity());
+        deleteAs(s, "/api/debts/" + paga).andExpect(status().isUnprocessableContent());
     }
 
     @Test

@@ -64,7 +64,7 @@ class TaskEventIntegrationTest extends AbstractIntegrationTest {
         getAs(s, "/api/tasks/" + pai).andExpect(jsonPath("$.subtaskTotal").value(1)).andExpect(jsonPath("$.subtaskDone").value(1));
         Map<String, Object> neta = task("Neta", null);
         neta.put("parentTaskId", filha);
-        postAs(s, "/api/tasks", neta).andExpect(status().isUnprocessableEntity());
+        postAs(s, "/api/tasks", neta).andExpect(status().isUnprocessableContent());
     }
 
     @Test
@@ -72,10 +72,10 @@ class TaskEventIntegrationTest extends AbstractIntegrationTest {
         MockHttpSession s = newUserSession();
         Map<String, Object> semData = task("X", null);
         semData.put("startTime", "10:00");
-        postAs(s, "/api/tasks", semData).andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.errors.date").exists());
+        postAs(s, "/api/tasks", semData).andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.errors.date").exists());
         Map<String, Object> invertida = task("Y", LocalDate.now());
         invertida.put("startTime", "11:00"); invertida.put("endTime", "10:00");
-        postAs(s, "/api/tasks", invertida).andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.errors.endTime").exists());
+        postAs(s, "/api/tasks", invertida).andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.errors.endTime").exists());
     }
 
     @Test
@@ -100,7 +100,7 @@ class TaskEventIntegrationTest extends AbstractIntegrationTest {
         String to = MONDAY.plusDays(6).toString();
         getAs(s, "/api/calendar?from=" + segunda + "&to=" + to + "&types=TASK").andExpect(jsonPath("$", hasSize(2)))
                 .andExpect(jsonPath("$[0].done").value(true)).andExpect(jsonPath("$[1].done").value(false));
-        postAs(s, "/api/tasks/" + id + "/status", Map.of("status", "DONE")).andExpect(status().isUnprocessableEntity());   // exige a ocorrência
+        postAs(s, "/api/tasks/" + id + "/status", Map.of("status", "DONE")).andExpect(status().isUnprocessableContent());   // exige a ocorrência
     }
 
     @Test
@@ -133,7 +133,7 @@ class TaskEventIntegrationTest extends AbstractIntegrationTest {
         String id = idOf(postAs(s, "/api/tasks", weekly("Aula", "MONDAY")));
         deleteAs(s, "/api/tasks/" + id + "?scope=THIS&occurrence=" + MONDAY.plusWeeks(1)).andExpect(status().isNoContent());
         getAs(s, "/api/calendar?from=" + MONDAY + "&to=" + MONDAY.plusWeeks(2) + "&types=TASK").andExpect(jsonPath("$", hasSize(2)));
-        deleteAs(s, "/api/tasks/" + id + "?scope=THIS&occurrence=" + MONDAY.plusDays(1)).andExpect(status().isUnprocessableEntity());   // não é ocorrência
+        deleteAs(s, "/api/tasks/" + id + "?scope=THIS&occurrence=" + MONDAY.plusDays(1)).andExpect(status().isUnprocessableContent());   // não é ocorrência
     }
 
     // ---------- eventos e conflitos ----------
@@ -151,7 +151,7 @@ class TaskEventIntegrationTest extends AbstractIntegrationTest {
     void eventoExigeHorarioOuDiaInteiro() throws Exception {
         MockHttpSession s = newUserSession();
         Map<String, Object> semHora = event("X", LocalDate.now(), null, null);
-        postAs(s, "/api/events", semHora).andExpect(status().isUnprocessableEntity());
+        postAs(s, "/api/events", semHora).andExpect(status().isUnprocessableContent());
         semHora.put("allDay", true);
         postAs(s, "/api/events", semHora).andExpect(status().isCreated());
     }

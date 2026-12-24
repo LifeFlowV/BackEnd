@@ -52,7 +52,7 @@ class CardFinancialRegressionTest extends AbstractIntegrationTest {
         String account = account(session);
         String card = card(session, account, 28, 10);
         postAs(session, "/api/purchases", purchase(card, amount, count, "2026-02-01"))
-                .andExpect(status().isUnprocessableEntity())
+                .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.errors.installments").isNotEmpty());
         getAs(session, "/api/credit-cards/" + card + "/purchases").andExpect(jsonPath("$", empty()));
         getAs(session, "/api/invoices?cardId=" + card).andExpect(jsonPath("$", empty()));
@@ -132,7 +132,7 @@ class CardFinancialRegressionTest extends AbstractIntegrationTest {
         getAs(owner, "/api/accounts/" + account).andExpect(jsonPath("$.currentBalance").value(990));
         getAs(owner, "/api/credit-cards/" + card).andExpect(jsonPath("$.committedLimit").value(90));
         postAs(owner, "/api/invoices/" + invoice + "/payments", Map.of("amount", "23.35"))
-                .andExpect(status().isUnprocessableEntity());
+                .andExpect(status().isUnprocessableContent());
 
         postAs(owner, "/api/invoices/" + invoice + "/payments", Map.of("amount", "23.34", "paidDate", "2026-03-02"))
                 .andExpect(status().isCreated())
@@ -141,7 +141,7 @@ class CardFinancialRegressionTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.lines[0].paid").value(true))
                 .andExpect(jsonPath("$.payments", hasSize(2)));
         postAs(owner, "/api/invoices/" + invoice + "/payments", Map.of("amount", "0.01"))
-                .andExpect(status().isUnprocessableEntity());
+                .andExpect(status().isUnprocessableContent());
         getAs(owner, "/api/accounts/" + account).andExpect(jsonPath("$.currentBalance").value(966.66));
         getAs(owner, "/api/credit-cards/" + card)
                 .andExpect(jsonPath("$.committedLimit").value(66.66))
@@ -154,6 +154,6 @@ class CardFinancialRegressionTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$[0].paidCount").value(1))
                 .andExpect(jsonPath("$[0].remainingCount").value(2));
         deleteAs(other, "/api/purchases/" + purchase).andExpect(status().isNotFound());
-        deleteAs(owner, "/api/purchases/" + purchase).andExpect(status().isUnprocessableEntity());
+        deleteAs(owner, "/api/purchases/" + purchase).andExpect(status().isUnprocessableContent());
     }
 }

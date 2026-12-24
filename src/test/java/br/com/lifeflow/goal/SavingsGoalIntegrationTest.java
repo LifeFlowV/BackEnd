@@ -42,7 +42,7 @@ class SavingsGoalIntegrationTest extends AbstractIntegrationTest {
         assertMoney(withdrawn, "$.saved", "0.01");
         assertMoney(withdrawn, "$.perMonth", "333.33"); // 999,99 / 3
 
-        postAs(s, "/api/goals/" + id + "/entries", Map.of("amount", "-1.00")).andExpect(status().isUnprocessableEntity())
+        postAs(s, "/api/goals/" + id + "/entries", Map.of("amount", "-1.00")).andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.errors.amount").exists());
     }
 
@@ -101,11 +101,11 @@ class SavingsGoalIntegrationTest extends AbstractIntegrationTest {
     void recusaPrazoNoPassadoEValorInvalido() throws Exception {
         MockHttpSession s = newUserSession();
         postAs(s, "/api/goals", Map.of("name", "X", "targetAmount", 10, "targetDate", today.minusDays(1).toString()))
-                .andExpect(status().isUnprocessableEntity());
+                .andExpect(status().isUnprocessableContent());
         postAs(s, "/api/goals", Map.of("name", " ", "targetAmount", 0)).andExpect(status().isBadRequest());
         String id = goal(s, "10.00", null);
-        postAs(s, "/api/goals/" + id + "/entries", Map.of("amount", 0)).andExpect(status().isUnprocessableEntity());
+        postAs(s, "/api/goals/" + id + "/entries", Map.of("amount", 0)).andExpect(status().isUnprocessableContent());
         postAs(s, "/api/goals/" + id + "/entries", Map.of("amount", 1, "date", today.plusDays(1).toString()))
-                .andExpect(status().isUnprocessableEntity());
+                .andExpect(status().isUnprocessableContent());
     }
 }

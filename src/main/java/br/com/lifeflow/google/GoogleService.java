@@ -4,7 +4,7 @@ import br.com.lifeflow.common.exception.BusinessRuleException;
 import br.com.lifeflow.event.EventRepository;
 import br.com.lifeflow.google.GoogleLink.Origin;
 import br.com.lifeflow.user.UserRepository;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import java.time.Clock;
 import java.time.DateTimeException;
 import java.time.Instant;

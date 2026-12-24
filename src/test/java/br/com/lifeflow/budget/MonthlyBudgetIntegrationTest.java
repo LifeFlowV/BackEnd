@@ -45,7 +45,7 @@ class MonthlyBudgetIntegrationTest extends AbstractIntegrationTest {
         MockHttpSession session = newUserSession();
         String incomeCategory = categoryId(session, "Renda");
         putAs(session, "/api/budgets", Map.of("categoryId", incomeCategory, "month", "2026-10", "limitAmount", 100))
-                .andExpect(status().isUnprocessableEntity());
+                .andExpect(status().isUnprocessableContent());
         putAs(session, "/api/budgets", Map.of("categoryId", categoryId(session, "Moradia"), "month", "2026-13", "limitAmount", 100))
                 .andExpect(status().isBadRequest());
     }
