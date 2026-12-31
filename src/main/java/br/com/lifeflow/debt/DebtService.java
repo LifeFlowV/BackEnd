@@ -162,6 +162,24 @@ public class DebtService {
         return get(userId, debt.getId());
     }
 
+    /**
+     * Apaga o registro de um pagamento marcado por engano; a parcela volta a dever o que devia. Quem chama estorna o
+     * lançamento. Sem nenhum pagamento restante, multa e desconto lançados junto com eles também saem.
+     */
+    @Transactional
+    public void undoPayment(UUID userId, UUID paymentId) {
+        DebtPayment payment = payments.findById(paymentId).filter(p -> p.getUserId().equals(userId))
+                .orElseThrow(() -> new NotFoundException("Pagamento não encontrado."));
+        DebtInstallmentEntity inst = installments.findForUpdate(payment.getInstallmentId(), userId)
+                .orElseThrow(() -> new NotFoundException("Parcela não encontrada."));
+        payments.delete(payment);
+        payments.flush();
+        if (payments.findByInstallmentId(inst.getId()).isEmpty()) {
+            inst.setAdjustment(BigDecimal.ZERO.setScale(2));
+            installments.saveAndFlush(inst);
+        }
+    }
+
     // ---------- indicadores ----------
 
     @Transactional(readOnly = true)

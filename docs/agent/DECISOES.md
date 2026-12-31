@@ -156,3 +156,10 @@ Também mudou: com conta a pagar vinculada, o "falta guardar" usa o valor real d
 **Decisão:** 4.1.4. Passar para o 4.2 é uma troca pequena, a fazer antes de julho de 2027; nele, `server.forward-headers-strategy` dá lugar a `server.request.header.forwarded`.  
 **Consequências e riscos:** Jackson 3 configurado para escrever e ler o mesmo JSON de antes (`use-jackson2-defaults`). Os erros da API deixam de trazer `"type": "about:blank"`, e o título do erro 422 passa a ser "Unprocessable Content"; o site não usa nenhum dos dois. O cookie de sessão passou a ser declarado no código (`SessionCookieConfig`). Testado aqui: quem já estava logado continua logado depois da troca; numa volta à versão anterior, quem entrou na nova precisa entrar de novo.  
 **Status:** em PR, aguarda o ok de Alisson para publicar.
+
+## D-019 — Desfazer pagamento marcado por engano
+**Data:** 2026-12-30  
+**Contexto:** varredura de 24/12: parcela de dívida, fatura e conta recorrente marcadas como pagas não podiam ser desfeitas; pagar a fatura antes de fechar recusava novas compras; adiantar a data do saldo inicial tirava pagamentos do saldo sem aviso.  
+**Decisão:** o estorno passa a valer também para pagamentos gerados: cria a contrapartida no dia do pagamento e reabre a obrigação (o registro do pagamento de dívida ou fatura é apagado; a data da conta recorrente é liberada). Fatura paga até o dia do fechamento aceita novas compras e volta a ter saldo. A data do saldo inicial não pode passar por cima de um lançamento pago. Excluir obrigação recorrente apaga a obrigação mesmo com histórico; os lançamentos ficam. Sem migração de banco.  
+**Consequências e riscos:** multa e desconto só saem da parcela quando não sobra nenhum pagamento nela. O site novo precisa do servidor novo para o botão "Desfazer pagamento" (o servidor antigo recusa com 422).  
+**Status:** em PR.

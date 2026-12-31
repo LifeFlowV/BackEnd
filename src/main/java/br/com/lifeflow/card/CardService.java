@@ -130,8 +130,14 @@ public class CardService {
             CardInvoice invoice = invoices.findByCardIdAndClosingDate(card.getId(), slot.closingDate())
                     .orElseGet(() -> invoices.saveAndFlush(new CardInvoice(userId, card.getId(), slot.closingDate(), slot.dueDate())));
             if (invoice.getPaidDate() != null) {
-                throw new BusinessRuleException("A fatura com vencimento em " + invoice.getDueDate().format(BR_DATE)
-                        + " já foi paga e não aceita novas parcelas. Escolha outra data de compra.", "purchaseDate");
+                // Paga antes de fechar (inclusive no dia do fechamento) ainda recebe compras: volta a ter saldo a pagar.
+                if (invoice.getPaidDate().isAfter(invoice.getClosingDate())) {
+                    throw new BusinessRuleException("A fatura com vencimento em " + invoice.getDueDate().format(BR_DATE)
+                            + " já foi paga e não aceita novas parcelas. Desfaça o pagamento em Transações ou escolha outra data de compra.",
+                            "purchaseDate");
+                }
+                invoice.setPaidDate(null);
+                invoices.save(invoice);
             }
             installments.save(new CardInstallment(userId, purchase.getId(), invoice.getId(), slot.number(), slot.amount()));
         }
@@ -152,21 +158,33 @@ public class CardService {
         return purchaseResponse(purchases.saveAndFlush(purchase));
     }
 
-    /** Exclui a compra e suas parcelas, desde que nenhuma fatura envolvida tenha recebido pagamento. */
+    /**
+     * Exclui a compra e suas parcelas, desde que nenhum pagamento tenha coberto a compra: vale para as faturas sem
+     * pagamento e para as pagas antes de a compra ser lançada, se o que foi pago couber no que sobra.
+     */
     @Transactional
     public void deletePurchase(UUID userId, UUID id) {
         CardPurchase purchase = requirePurchase(userId, id);
         lockCard(userId, purchase.getCardId());
         List<CardInstallment> parts = installments.findByPurchaseIdOrderByNumberAsc(id);
         Set<UUID> invoiceIds = parts.stream().map(CardInstallment::getInvoiceId).collect(Collectors.toSet());
-        if (!invoiceIds.isEmpty() && payments.existsByInvoiceIdIn(invoiceIds)) {
-            throw new BusinessRuleException("Não é possível excluir: uma das faturas desta compra já recebeu pagamento.");
+        for (CardInstallment part : parts) {
+            List<InvoicePayment> paid = payments.findByInvoiceId(part.getInvoiceId());
+            if (paid.isEmpty()) continue;
+            BigDecimal rest = installments.findByInvoiceId(part.getInvoiceId()).stream()
+                    .filter(i -> !i.getPurchaseId().equals(id)).map(CardInstallment::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
+            boolean paidBefore = paid.stream().allMatch(p -> p.getCreatedAt().isBefore(purchase.getCreatedAt()));
+            if (part.getPaidDate() != null || !paidBefore || sum(paid).compareTo(rest) > 0) {
+                throw new BusinessRuleException("Não é possível excluir: uma das faturas desta compra já recebeu pagamento. "
+                        + "Desfaça o pagamento em Transações e tente de novo.");
+            }
         }
         installments.deleteAll(parts);
         installments.flush();
         purchases.delete(purchase);
         for (UUID invoiceId : invoiceIds) {
             if (installments.countByInvoiceId(invoiceId) == 0) invoices.deleteById(invoiceId);
+            else refreshPaid(invoices.findByIdAndUserId(invoiceId, userId).orElseThrow());
         }
     }
 
@@ -243,14 +261,51 @@ public class CardService {
         payment.setTransactionId(tx.getId());
         payments.save(payment);
 
-        if (remaining.subtract(amount).signum() == 0) {
-            invoice.setPaidDate(date);
-            parts.forEach(p -> p.setPaidDate(date));
-            invoices.save(invoice);
-            installments.saveAll(parts);
-        }
+        refreshPaid(invoice);
         invoices.flush();
         return detail(userId, invoice);
+    }
+
+    /** Desfaz um pagamento de fatura marcado por engano. Quem chama estorna o lançamento. */
+    @Transactional
+    public void undoPayment(UUID userId, UUID paymentId) {
+        InvoicePayment payment = payments.findById(paymentId).filter(p -> p.getUserId().equals(userId))
+                .orElseThrow(() -> new NotFoundException("Pagamento não encontrado."));
+        UUID cardId = invoices.findCardId(payment.getInvoiceId(), userId).orElseThrow(() -> new NotFoundException("Fatura não encontrada."));
+        lockCard(userId, cardId);
+        CardInvoice invoice = invoices.findForUpdate(payment.getInvoiceId(), userId)
+                .orElseThrow(() -> new NotFoundException("Fatura não encontrada."));
+        payments.delete(payment);
+        payments.flush();
+        refreshPaid(invoice);
+        invoices.flush();
+    }
+
+    /** Marca (ou desmarca) a fatura e as parcelas conforme o que os pagamentos cobrem, na ordem em que as parcelas entraram. */
+    private void refreshPaid(CardInvoice invoice) {
+        List<CardInstallment> parts = installments.findByInvoiceId(invoice.getId()).stream()
+                .sorted(Comparator.comparing(CardInstallment::getCreatedAt).thenComparingInt(CardInstallment::getNumber)).toList();
+        List<InvoicePayment> paid = payments.findByInvoiceId(invoice.getId());
+        BigDecimal covered = sum(paid);
+        BigDecimal total = parts.stream().map(CardInstallment::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (total.signum() > 0 && covered.compareTo(total) >= 0) {
+            LocalDate last = paid.stream().map(InvoicePayment::getPaidDate).max(Comparator.naturalOrder()).orElseThrow();
+            invoice.setPaidDate(last);
+            parts.stream().filter(p -> p.getPaidDate() == null).forEach(p -> p.setPaidDate(last));
+        } else {
+            invoice.setPaidDate(null);
+            BigDecimal running = BigDecimal.ZERO;
+            for (CardInstallment part : parts) {
+                running = running.add(part.getAmount());
+                if (running.compareTo(covered) > 0) part.setPaidDate(null);
+            }
+        }
+        invoices.save(invoice);
+        installments.saveAll(parts);
+    }
+
+    private static BigDecimal sum(List<InvoicePayment> list) {
+        return list.stream().map(InvoicePayment::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     // ---------- cálculo ----------

@@ -38,6 +38,16 @@ public interface FinancialTransactionRepository extends JpaRepository<FinancialT
     BigDecimal settledNetFlow(@Param("accountId") UUID accountId, @Param("credits") Collection<TransactionType> credits,
                               @Param("status") TransactionStatus status, @Param("from") LocalDate from, @Param("to") LocalDate to);
 
+    /**
+     * Data do primeiro pagamento que sairia do saldo se o saldo inicial passasse de {@code from} para {@code to}. Um par
+     * estornado que fica inteiro antes de {@code to} não muda o saldo e não conta.
+     */
+    @Query("select min(t.settledDate) from FinancialTransaction t where t.accountId = :accountId and t.status = :status "
+            + "and t.settledDate >= :from and t.settledDate < :to and t.reversalOfId is null "
+            + "and (t.reversed = false or not exists (select c.id from FinancialTransaction c where c.reversalOfId = t.id and c.settledDate < :to))")
+    LocalDate firstSettledLeftBehind(@Param("accountId") UUID accountId, @Param("status") TransactionStatus status,
+                                     @Param("from") LocalDate from, @Param("to") LocalDate to);
+
     /** Fluxo líquido previsto (planejado) de uma conta, pela data de vencimento. */
     @Query("select sum(case when t.type in :credits then t.amount else -t.amount end) from FinancialTransaction t "
             + "where t.accountId = :accountId and t.status = :status and t.dueDate >= :from and t.dueDate <= :to")
