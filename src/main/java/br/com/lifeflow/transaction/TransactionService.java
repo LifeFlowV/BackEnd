@@ -4,11 +4,13 @@ import br.com.lifeflow.account.Account;
 import br.com.lifeflow.account.AccountRepository;
 import br.com.lifeflow.category.Category;
 import br.com.lifeflow.category.CategoryRepository;
+import br.com.lifeflow.card.CardService;
 import br.com.lifeflow.category.CategoryType;
 import br.com.lifeflow.common.exception.BusinessRuleException;
 import br.com.lifeflow.common.exception.NotFoundException;
 import br.com.lifeflow.common.money.MoneyRules;
 import br.com.lifeflow.common.web.PageResponse;
+import br.com.lifeflow.debt.DebtService;
 import br.com.lifeflow.paymentmethod.PaymentMethod;
 import br.com.lifeflow.paymentmethod.PaymentMethodKind;
 import br.com.lifeflow.paymentmethod.PaymentMethodRepository;
@@ -27,7 +29,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Regras (ADR-003/009): receita e despesa nascem PLANEJADAS ou LIQUIDADAS; só as liquidadas movimentam o saldo.
- * Liquidada não volta a planejada nem é excluída: desfaz-se com ESTORNO (contrapartida vinculada). Transferências são
+ * Liquidada não volta a planejada nem é excluída: desfaz-se com ESTORNO (contrapartida vinculada). O estorno de um
+ * pagamento gerado (dívida, fatura ou conta recorrente) também reabre a obrigação. Transferências são
  * dois lançamentos ligados por transfer_group_id e nunca contam como receita/despesa.
  */
 @Service
@@ -38,15 +41,20 @@ public class TransactionService {
     private final CategoryRepository categories;
     private final PaymentMethodRepository methods;
     private final TagRepository tags;
+    private final DebtService debts;
+    private final CardService cardPayments;
     private final Clock clock;
 
     public TransactionService(FinancialTransactionRepository txs, AccountRepository accounts, CategoryRepository categories,
-                              PaymentMethodRepository methods, TagRepository tags, Clock clock) {
+                              PaymentMethodRepository methods, TagRepository tags, DebtService debts, CardService cardPayments,
+                              Clock clock) {
         this.txs = txs;
         this.accounts = accounts;
         this.categories = categories;
         this.methods = methods;
         this.tags = tags;
+        this.debts = debts;
+        this.cardPayments = cardPayments;
         this.clock = clock;
     }
 
@@ -217,11 +225,13 @@ public class TransactionService {
     @Transactional
     public TransactionResponse reverse(UUID userId, UUID id, LocalDate requestedDate) {
         FinancialTransaction original = find(userId, id);
-        if (original.getStatus() != TransactionStatus.SETTLED || original.isReversed() || original.getReversalOfId() != null
-                || original.getSourceType() != null) {
+        if (original.getStatus() != TransactionStatus.SETTLED || original.isReversed() || original.getReversalOfId() != null) {
             throw new BusinessRuleException("Esta transação não pode ser estornada.");
         }
-        LocalDate date = requestedDate != null ? requestedDate : today();
+        // Desfazer um pagamento marcado por engano: sem data informada, a contrapartida fica no dia do pagamento,
+        // para o saldo de cada dia ficar como se ele não tivesse sido marcado.
+        LocalDate date = requestedDate != null ? requestedDate
+                : original.getSourceType() != null ? original.getSettledDate() : today();
         if (date.isAfter(today()) || date.isBefore(original.getSettledDate())) {
             throw new BusinessRuleException("A data do estorno deve estar entre a liquidação e hoje.", "date");
         }
@@ -249,8 +259,19 @@ public class TransactionService {
             return toResponse(Objects.requireNonNull(answer));
         }
 
+        if (original.getSourceType() != null) reopenObligation(userId, original);
         TransactionType counterType = original.getType() == TransactionType.INCOME ? TransactionType.EXPENSE : TransactionType.INCOME;
         return toResponse(txs.saveAndFlush(counter(original, counterType, date)));
+    }
+
+    /** O pagamento deixou de valer: a parcela, a fatura ou a data da conta recorrente volta a ficar em aberto. */
+    private void reopenObligation(UUID userId, FinancialTransaction original) {
+        switch (original.getSourceType()) {
+            case DEBT_PAYMENT -> debts.undoPayment(userId, original.getSourceId());
+            case INVOICE_PAYMENT -> cardPayments.undoPayment(userId, original.getSourceId());
+            case RECURRING -> txs.releaseOccurrence(original.getId());
+        }
+        original.importedFrom(null);
     }
 
     /**

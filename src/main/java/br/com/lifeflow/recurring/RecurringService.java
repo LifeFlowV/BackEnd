@@ -85,21 +85,14 @@ public class RecurringService {
         return toResponse(templates.saveAndFlush(t));
     }
 
-    /** Encerra a série hoje. As ocorrências já liquidadas (transações) permanecem no histórico. */
+    /** Apaga a obrigação e a regra. Os pagamentos já registrados (transações) permanecem no histórico. */
     @Transactional
     public void delete(UUID userId, UUID id) {
         RecurringTemplate t = find(userId, id);
         RecurrenceRule rule = recurrence.require(userId, t.getRecurrenceRuleId());
-        boolean hasHistory = !txs.findByUserIdAndSourceTypeAndSourceId(userId, SourceType.RECURRING, id).isEmpty();
-        if (hasHistory) {
-            recurrence.endBefore(rule, LocalDate.now(clock));
-            t.setActive(false);
-            templates.save(t);
-        } else {
-            templates.delete(t);
-            templates.flush();
-            recurrence.delete(rule);
-        }
+        templates.delete(t);
+        templates.flush();
+        recurrence.delete(rule);
     }
 
     @Transactional(readOnly = true)

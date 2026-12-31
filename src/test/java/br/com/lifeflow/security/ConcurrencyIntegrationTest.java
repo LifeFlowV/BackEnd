@@ -132,10 +132,12 @@ class ConcurrencyIntegrationTest extends AbstractIntegrationTest {
                             "installments", 1, "purchaseDate", day))));
 
             assertThat(statuses).allMatch(code -> code < 500);
-            // ou a compra entrou antes (e a fatura segue com saldo) ou foi recusada porque a fatura já estava paga
-            double remaining = readValue(s, "/api/invoices/" + invoice, "$.summary.remaining");
-            List<Boolean> paid = readValue(s, "/api/invoices/" + invoice, "$.lines[*].paid");
-            if (remaining > 0) assertThat(paid).as("parcela marcada como paga sem ter sido").containsOnly(false);
+            // a compra entra antes ou depois do pagamento (a fatura ainda está aberta); em nenhuma ordem uma compra
+            // fica marcada como paga sem o pagamento cobrir o valor dela
+            double covered = readValue(s, "/api/invoices/" + invoice, "$.summary.paid");
+            List<Number> marked = readValue(s, "/api/invoices/" + invoice, "$.lines[?(@.paid==true)].amount");
+            assertThat(marked.stream().mapToDouble(Number::doubleValue).sum())
+                    .as("parcela marcada como paga sem ter sido").isLessThanOrEqualTo(covered);
         }
     }
 
